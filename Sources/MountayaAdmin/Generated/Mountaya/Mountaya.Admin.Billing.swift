@@ -1,5 +1,5 @@
-// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.9.0,
-// model digest f9ded6dd4ca71cb8f89c6974c42adec77509ee9a19e5afd01c31b6ea9dcc33ea.
+// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
+// model digest d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -214,9 +214,9 @@ extension Mountaya.Admin {
     ///   it comes first. One that does not answers 404.
     /// - For a self-serve organization, the history is empty until its first
     ///   card opens its Data API subscription. From then it grows by one invoice
-    ///   for each billing period the subscription is in force, a period running
-    ///   from the day of the month it opened to the same day of the next, each
-    ///   billing the Data API requests of the period that has just closed, and by
+    ///   for each billing period the subscription is in force, the calendar month
+    ///   in UTC, each dated the 1st and billing the Data API requests of the month
+    ///   that has just closed, and by
     ///   the closing invoice of a subscription that ends. It never shrinks.
     /// - For an organization billed by its agreement with Mountaya, or awaiting
     ///   one, the history holds the invoices issued to it and never a draft, so
@@ -558,7 +558,7 @@ extension Mountaya.Admin {
     ///   then the organization holds `data`, which a key carrying `data` or `mcp`
     ///   needs. It is metered: nothing is charged as it opens, and the requests the
     ///   organization made are invoiced with tax at the end of each billing
-    ///   period, a month counted from the day it opened.
+    ///   period, the calendar month in UTC.
     ///   The promotion code recorded by `postOrganizationBillingProvision` is
     ///   applied to the organization's first subscription and to no later one.
     ///   Where a subscription has not ended, none is opened, and its outstanding
@@ -607,8 +607,9 @@ extension Mountaya.Admin {
     ///   an invoice whose payment is still processing. What that organization
     ///   owes is settled on it, and this is called again once it is.
     /// - The subscription is opened on the card being saved. Nothing is charged
-    ///   as it opens, unless the organization already owes an amount outside any
-    ///   subscription, which its first invoice collects on that card at once.
+    ///   as it opens: an amount the organization already owes outside any
+    ///   subscription waits for the subscription's first monthly invoice, which
+    ///   that card pays.
     ///   When the card is refused as the subscription opens, the answer is a 400
     ///   naming `setup_intent_id`: nothing is opened, and the card is saved but is
     ///   not made the default. Another card opens the subscription.

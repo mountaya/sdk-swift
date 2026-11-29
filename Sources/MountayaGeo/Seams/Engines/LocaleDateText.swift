@@ -4,13 +4,35 @@ import Foundation
   import CoreFoundation
 #endif
 
-/// How many formatters the cache holds before it is emptied.
-private let dateFormatterLimit = 64
+/// How many writers the cache holds before it is emptied.
+private let dateWriterLimit = 64
 
-/// One formatter per locale, shape and zone, built once and never changed after. Foundation's
+/// One writer per locale, shape and zone, built once and never changed after. Foundation's
 /// `DateFormatter` formats from any thread once it is configured, and is `Sendable` on every
 /// platform this SDK builds for.
-private let dateFormatters = Locked<[String: DateFormatter]>([:])
+private let dateWriters = Locked<[String: DateWriter]>([:])
+
+/// DateWriter is what the cache holds for one locale, shape and zone: the formatter the locale
+/// services resolved, set in French typography where the locale writes French, and, where the first
+/// of a month reads otherwise, the formatter of the first beside it, so a write builds nothing.
+private struct DateWriter: Sendable {
+  /// formatter writes every day but the first of a month where `first` is held, and every day where
+  /// it is not.
+  let formatter: DateFormatter
+  /// first writes the first of a month, French's `1er`, or is nil where the first reads as any day.
+  let first: DateFormatter?
+  /// calendar is the Gregorian calendar of the zone written in, which tells the day of the month.
+  let calendar: Calendar
+
+  /// string writes `instant` by `first` where it falls on the first of a month in the zone, and by
+  /// `formatter` otherwise.
+  func string(from instant: Date) -> String {
+    guard let first, calendar.component(.day, from: instant) == 1 else {
+      return formatter.string(from: instant)
+    }
+    return first.string(from: instant)
+  }
+}
 
 /// localeDateText is an instant in the time zone the IANA name `timeZone` names, written by the
 /// platform's locale services for `languageTag` in the Gregorian calendar: its date at
@@ -31,7 +53,9 @@ private let dateFormatters = Locked<[String: DateFormatter]>([:])
 /// format style writes its short and medium dates from a field template rather than the locale's
 /// own style (`3/14/2026` and `14. März 2026`, where the styles write `3/14/26` and `14.03.2026`),
 /// and a length means the locale's own style of that length in every SDK. Where both lengths are
-/// nil, the styles write nothing.
+/// nil, the styles write nothing. A date in French is then set in French typography
+/// (`frenchDatePattern(_:firstOfMonth:)`): the first of a month beside its month is `1er`, and every
+/// space inside it a no-break space, `1er janv. 2027` at the medium date.
 func localeDateText(
   _ instant: Date, languageTag: String, timeZone: String, dateLength: DateLength?,
   timeLength: TimeLength?
@@ -45,7 +69,8 @@ func localeDateText(
 /// its weekday, day, month, hour and minute in the time zone the IANA name `timeZone` names,
 /// written by the platform's locale services for `languageTag` in the Gregorian calendar, the
 /// fields, their order, the hour's cycle and the words the locale's own, `Sat 14 Mar, 09:26` in
-/// British English. Nil where the platform's zone data holds no zone of that name.
+/// British English, and in French typography where the locale writes French, `sam. 1er août, 09:26`
+/// with no-break spaces. Nil where the platform's zone data holds no zone of that name.
 package func localeMomentText(_ instant: Date, languageTag: String, timeZone: String) -> String? {
   formatted(instant, languageTag: languageTag, timeZone: timeZone, shape: .moment)
 }
@@ -66,27 +91,25 @@ private enum Shape {
   }
 }
 
-/// formatted writes `instant` through the formatter cached for `languageTag`, `shape` and
-/// `timeZone`, made over the locale, the Gregorian calendar and the zone the first time it is asked
-/// for, or nil where the platform's zone data holds no zone of that name.
+/// formatted writes `instant` through the writer cached for `languageTag`, `shape` and `timeZone`,
+/// made over the locale, the Gregorian calendar and the zone the first time it is asked for, or nil
+/// where the platform's zone data holds no zone of that name.
 private func formatted(
   _ instant: Date, languageTag: String, timeZone: String, shape: Shape
 ) -> String? {
   let key = "\(languageTag)|\(shape.key)|\(timeZone)"
-  if let cached = dateFormatters.withLock({ $0[key] }) {
+  if let cached = dateWriters.withLock({ $0[key] }) {
     return cached.string(from: instant)
   }
   guard let zone = TimeZone(identifier: timeZone), formatterLoads(zone) else { return nil }
-  let formatter = DateFormatter()
-  formatter.locale = platformLocale(languageTag)
+  let locale = platformLocale(languageTag)
   // After the locale, which would set its own calendar over one set first. The calendar keeps the
   // zone written in, never the process's own, which a formatter on Linux loads by its name too and
   // traps on where its data is missing, as a server whose zone is set to `US/Eastern` has it
   // (`formatterLoads`).
   var calendar = Calendar(identifier: .gregorian)
   calendar.timeZone = zone
-  formatter.calendar = calendar
-  formatter.timeZone = zone
+  let formatter = dateFormatter(locale: locale, calendar: calendar)
   switch shape {
   case .styles(let date, let time):
     formatter.dateStyle = date.map(style(of:)) ?? .none
@@ -95,13 +118,37 @@ private func formatted(
     // After the locale, whose fields the template is read in.
     formatter.setLocalizedDateFormatFromTemplate("EEEdMMMjjmm")
   }
-  dateFormatters.withLock { formatters in
-    if formatters.count >= dateFormatterLimit {
-      formatters.removeAll()
+  var first: DateFormatter?
+  // A French date is set in French typography over the pattern the services resolved, its fields
+  // left as they are; a pattern that writes no date, the styles of two nil lengths, is left alone.
+  let resolved: String = formatter.dateFormat ?? ""
+  if locale.language.languageCode?.identifier == "fr", !resolved.isEmpty {
+    formatter.dateFormat = frenchDatePattern(resolved, firstOfMonth: false)
+    let ordinal = frenchDatePattern(resolved, firstOfMonth: true)
+    if ordinal != formatter.dateFormat {
+      let written = dateFormatter(locale: locale, calendar: calendar)
+      written.dateFormat = ordinal
+      first = written
     }
-    formatters[key] = formatter
   }
-  return formatter.string(from: instant)
+  let writer = DateWriter(formatter: formatter, first: first, calendar: calendar)
+  dateWriters.withLock { writers in
+    if writers.count >= dateWriterLimit {
+      writers.removeAll()
+    }
+    writers[key] = writer
+  }
+  return writer.string(from: instant)
+}
+
+/// dateFormatter is a formatter over `locale` and `calendar`, which carries the zone written in,
+/// its calendar set after its locale, which would set its own over one set first.
+private func dateFormatter(locale: Locale, calendar: Calendar) -> DateFormatter {
+  let formatter = DateFormatter()
+  formatter.locale = locale
+  formatter.calendar = calendar
+  formatter.timeZone = calendar.timeZone
+  return formatter
 }
 
 /// formatterLoads is whether the zone data a formatter writes from holds `zone`, so that the

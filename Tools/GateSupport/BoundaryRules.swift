@@ -313,6 +313,72 @@ package enum BoundaryRules {
     return findings
   }
 
+  // MARK: - Dates
+
+  /// The one file that writes a date for a reader: Geo's date home, under `formatDateTime`, the
+  /// readout's dates and a time slider's moment, which sets a French date in French typography
+  /// (`geo.format.locale-services`).
+  package static let dateHome = "Sources/MountayaGeo/Seams/Engines/LocaleDateText.swift"
+
+  /// The ways Foundation and SwiftUI write a date for a reader, each as the run of tokens that
+  /// spells it. A date written as a machine reads it, ISO 8601, is none of them: no reader is shown
+  /// it. A number's format style is none either.
+  private static let dateWriters: [(tokens: [String], name: String)] = [
+    (["DateFormatter"], "DateFormatter"),
+    (["DateIntervalFormatter"], "DateIntervalFormatter"),
+    (["DateComponentsFormatter"], "DateComponentsFormatter"),
+    (["RelativeDateTimeFormatter"], "RelativeDateTimeFormatter"),
+    (["CFDateFormatterCreate"], "CFDateFormatterCreate"),
+    (["setLocalizedDateFormatFromTemplate"], "setLocalizedDateFormatFromTemplate"),
+    (["Date", ".", "FormatStyle"], "Date.FormatStyle"),
+    (["Date", ".", "IntervalFormatStyle"], "Date.IntervalFormatStyle"),
+    (["Date", ".", "RelativeFormatStyle"], "Date.RelativeFormatStyle"),
+    (["Date", ".", "AnchoredRelativeFormatStyle"], "Date.AnchoredRelativeFormatStyle"),
+    (["Date", ".", "ComponentsFormatStyle"], "Date.ComponentsFormatStyle"),
+    (["Date", ".", "VerbatimFormatStyle"], "Date.VerbatimFormatStyle"),
+    ([".", "formatted", "(", "date", ":"], ".formatted(date:"),
+    ([".", "formatted", "(", "time", ":"], ".formatted(time:"),
+    ([".", "formatted", "(", ".", "relative"], ".formatted(.relative"),
+    ([".", "formatted", "(", ".", "interval"], ".formatted(.interval"),
+    ([".", "dateTime"], ".dateTime"),
+    (["style", ":", ".", "date"], "Text(_:style: .date)"),
+    (["style", ":", ".", "time"], "Text(_:style: .time)"),
+    (["style", ":", ".", "relative"], "Text(_:style: .relative)"),
+    (["style", ":", ".", "offset"], "Text(_:style: .offset)"),
+    (["style", ":", ".", "timer"], "Text(_:style: .timer)"),
+    (["timerInterval", ":"], "Text(timerInterval:)"),
+    (["DatePicker"], "DatePicker"),
+  ]
+
+  /// dateWriting finds the dates written for a reader in a file, at `path` from the repository's
+  /// root, that is not the date home.
+  ///
+  /// The home applies what no locale service does, French typography: `1er` for the first of a month
+  /// beside its month and a no-break space for every space. A date written anywhere else reads
+  /// right in English and writes `1 janv.` to every French reader of the surface it sits on, beside
+  /// a surface that writes `1er janv.`.
+  package static func dateWriting(path: String, source: LexedSource) -> [Finding] {
+    if path == dateHome {
+      return []
+    }
+    let tokens = source.tokens
+    var findings: [Finding] = []
+    for position in tokens.indices {
+      for writer in dateWriters where matches(writer.tokens, in: tokens, at: position) {
+        findings.append(
+          Finding(
+            file: path,
+            line: tokens[position].line,
+            message:
+              "`\(writer.name)` outside `\(dateHome)`: a date a reader is shown is written by "
+              + "`formatDateTime`, which sets a French date in French typography"
+          )
+        )
+      }
+    }
+    return findings
+  }
+
   private static func matches(_ pattern: [String], in tokens: [SourceToken], at position: Int)
     -> Bool
   {

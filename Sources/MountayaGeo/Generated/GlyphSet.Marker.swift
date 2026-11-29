@@ -1,6 +1,6 @@
 // swift-format-ignore-file
 // Printed by `swift run GenerateClient` from `sdk/elements/glyphs.json`, model digest
-// f9ded6dd4ca71cb8f89c6974c42adec77509ee9a19e5afd01c31b6ea9dcc33ea.
+// d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
 // Never edit it: a wrong value is a defect in `mountaya/schemas`, fixed there and printed
 // again (SPEC.md section 3).
 

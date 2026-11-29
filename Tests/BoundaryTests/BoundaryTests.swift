@@ -41,6 +41,22 @@ struct BoundaryTests {
     #expect(findings.isEmpty, "\(PackageTree.describe(findings))")
   }
 
+  /// Every date a reader is shown is written through Geo's date home, which sets a French date in
+  /// French typography, `1er` for the first of a month and a no-break space for every space
+  /// (`geo.format.locale-services`). A date written anywhere else reads right in English and
+  /// `1 janv.` to every French reader of the surface it sits on.
+  @Test("every date a reader is shown is written through the date home and nowhere else")
+  func oneDateHome() throws {
+    let files = try PackageTree.readerFiles()
+    // A scan that walked nothing, or walked past the home, would pass on anything.
+    #expect(files.contains { $0.path == BoundaryRules.dateHome })
+    #expect(files.contains { $0.path.hasPrefix("Examples/") })
+    #expect(files.contains { $0.path.hasPrefix("Tests/Consumer/Sources/") })
+    let findings = files.flatMap { BoundaryRules.dateWriting(path: $0.path, source: $0.source) }
+
+    #expect(findings.isEmpty, "\(PackageTree.describe(findings))")
+  }
+
   /// A press on the watermark opens its link in the device's browser, and nothing an app states
   /// replaces it (`sdk/SPEC.md` §15): the environment's `openURL` is an action any app may set
   /// above `MapView`, so the mark's view reads none, and opens through the system's own opener.

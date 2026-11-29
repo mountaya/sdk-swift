@@ -3,7 +3,7 @@
 The documentation is at [docs.mountaya.com/en/sdks/swift](https://docs.mountaya.com/en/sdks/swift/):
 installing the package, a first map, the client, the map's elements and navigation, a page each.
 
-Mountaya's Swift SDK, written against contract v0.9.0 of
+Mountaya's Swift SDK, written against contract v0.10.0 of
 [`mountaya/schemas`](https://github.com/mountaya/schemas). It declares five products, the units every Mountaya SDK shares, each listed
 with its TypeScript twin in [the API by capability](https://docs.mountaya.com/en/sdks/swift/reference/api/).
 The first three run on iOS, iPadOS, macOS, Mac Catalyst, tvOS, watchOS, visionOS and Linux:
@@ -140,7 +140,7 @@ if let origin = URL(string: "https://api.staging.example.com") {
 }
 ```
 
-`schemaVersion` is the contract tag a build speaks, `v0.9.0` for this one: every type and method
+`schemaVersion` is the contract tag a build speaks, `v0.10.0` for this one: every type and method
 was printed from it, and it moves only when the client is printed again from a later tag, apart
 from the package's own version, which `X-Mountaya-Client` names. `modelDigest` names the exact
 files it was printed from, the contract's model and its elements' data, which a build printed
@@ -1607,7 +1607,7 @@ ScrollView {
   ItinerarySegmentTable(itineraryId: "itin_abc", cache: itineraries, map: map)
   ItineraryWaypointTable(
     itineraryId: "itin_abc", cache: itineraries, map: map,
-    formatCutoffAt: { $0.formatted(date: .omitted, time: .shortened) })
+    formatCutoffAt: { formatDateTime($0, locale: "fr-FR", timeZone: "Europe/Paris", timeLength: .short) ?? "" })
 }
 ```
 
@@ -1640,7 +1640,11 @@ web address, so no script is ever tapped:
 
 <!-- swift:skip it needs an iOS build with the Elements trait, which Tests/Consumer/Sources/Consumer/Profile.swift compiles it in -->
 ```swift
-WaypointCard(place: place, formatCutoffAt: { $0.formatted(date: .abbreviated, time: .shortened) })
+WaypointCard(
+  place: place,
+  formatCutoffAt: {
+    formatDateTime($0, locale: "fr-FR", timeZone: "Europe/Paris", dateLength: .medium, timeLength: .short) ?? ""
+  })
 ```
 
 A photo, at a web address alone, is loaded by `AsyncImage`, or drawn by your own view where you hand

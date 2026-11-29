@@ -1,5 +1,5 @@
-// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.9.0,
-// model digest f9ded6dd4ca71cb8f89c6974c42adec77509ee9a19e5afd01c31b6ea9dcc33ea.
+// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
+// model digest d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -217,8 +217,9 @@ extension Mountaya.Admin {
     /// Retrieve an organization's data usage.
     ///
     /// Returns data usage a day at a time, one figure per operation per surface
-    /// per metric per status class. A combination with usage anywhere in the
-    /// range carries a figure for every day of it, `0` on the days it had none.
+    /// per SDK and version per metric per status class. A combination carries a
+    /// figure only on the days it recorded usage: a day it recorded none has no
+    /// figure, and no figure is `0`.
     /// `requests` is recorded for every call that gets past the credential
     /// check; the other metrics count the work one kind of call did, so each
     /// appears only beside the operation that can emit it. A refused request
@@ -275,6 +276,22 @@ extension Mountaya.Admin {
     ///   the invoice. The two studio surfaces are reported so the organization
     ///   can see them, and are never counted. `surface` keeps one of them;
     ///   omitted, all four are reported.
+    /// - Each figure names the SDK its requests named in `X-Mountaya-Client`,
+    ///   `client_name`, and that SDK's version, `client_version`, as the
+    ///   requests sent them. Neither changes what counts: whether a request is
+    ///   counted, limited or invoiced never depends on the SDK it names. Each
+    ///   series of figures, one operation, surface, metric and status class, ranks
+    ///   its own versions: of each SDK, the ten highest that series recorded in
+    ///   the window, among the requests of `used_publishable_key` when it is
+    ///   given, are reported as themselves, and every lower one is summed under
+    ///   `older`. A series therefore carries at most twelve figures of an SDK a
+    ///   day, its ten highest versions, `older` and `null`, whatever versions
+    ///   callers name. `resource_type`, `metric` and `surface` keep or leave out
+    ///   whole series and never change which version a figure names, and the
+    ///   figures of any set of series, added together, name each of the set's ten
+    ///   highest versions as itself, whole, so a reader can sum the rest under
+    ///   `older` again. A version not in the form `MAJOR.MINOR.PATCH` is `null`,
+    ///   and so is the version of `unknown`, a request that named no SDK.
     /// - The figures are a series over the window, not a listing of resources, so
     ///   they are not paged: every figure of the window comes back at once.
     ///
@@ -305,7 +322,8 @@ extension Mountaya.Admin {
     /// Retrieve an organization's Tile API usage.
     ///
     /// Returns Tile API usage a day at a time, one figure per kind of resource per
-    /// surface per status class. The split is deliberate: a day on which a resource
+    /// surface per SDK and version per status class. The split is deliberate: a day on which a
+    /// resource
     /// was served from both the embed and the API, or both succeeded and failed,
     /// yields one figure per combination rather than one total, so a reader can add
     /// them for a headline number, take the `2xx` ones of the `api` and
@@ -317,9 +335,9 @@ extension Mountaya.Admin {
     /// waited. A caller that leaves once its tile has begun does not change how
     /// it is counted. A request the server could not finish checking once it
     /// knew the organization, its own or the one a share link belongs to, is
-    /// answered `500` and counted as a `5xx`. A combination with usage anywhere
-    /// in the range carries a figure for every day of it, `0` on the days it had
-    /// none.
+    /// answered `500` and counted as a `5xx`. A combination carries a figure only
+    /// on the days it recorded usage: a day it recorded none has no figure, and no
+    /// figure is `0`.
     /// - A session token minted for `api` without `user_id` is what authorizes this
     ///   read, and no member role is checked on top of it; one minted for
     ///   `studio-embedded` without `user_id` is the `401` a key alone gets. One
@@ -347,6 +365,22 @@ extension Mountaya.Admin {
     ///   one of the organization's share links. A `terrain` figure, the base map
     ///   served through the Tile API, is recorded on whichever surface asked for
     ///   it and never counted, on any surface.
+    /// - Each figure names the SDK its requests named in `X-Mountaya-Client`,
+    ///   `client_name`, and that SDK's version, `client_version`, as the
+    ///   requests sent them. Neither changes what counts: whether a tile is
+    ///   counted or limited never depends on the SDK it names. Each series of
+    ///   figures, one kind of resource, surface and status class, ranks its own
+    ///   versions: of each SDK, the ten highest that series recorded in the
+    ///   window, among the requests of `used_publishable_key` and of `resource_id`
+    ///   when they are given, are reported as themselves, and every lower one is
+    ///   summed under `older`. A series therefore carries at most twelve figures
+    ///   of an SDK a day, its ten highest versions, `older` and `null`, whatever
+    ///   versions callers name. `resource_type` keeps or leaves out whole series
+    ///   and never changes which version a figure names, and the figures of any
+    ///   set of series, added together, name each of the set's ten highest
+    ///   versions as itself, whole, so a reader can sum the rest under `older`
+    ///   again. A version not in the form `MAJOR.MINOR.PATCH` is `null`, and so is
+    ///   the version of `unknown`, a request that named no SDK.
     /// - The figures are a series over the window, not a listing of resources, so
     ///   they are not paged: every figure of the window comes back at once.
     ///

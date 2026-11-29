@@ -1,5 +1,5 @@
-// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.9.0,
-// model digest f9ded6dd4ca71cb8f89c6974c42adec77509ee9a19e5afd01c31b6ea9dcc33ea.
+// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
+// model digest d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -22,8 +22,8 @@ extension AdminSchema {
   public struct OrganizationSubscriptionSummary: Sendable, Hashable, Codable {
     /// The metered Data API subscription. It carries the Data API line, which
     /// bills the requests the organization makes, the MCP server's included,
-    /// at the end of each billing period, a month counted from the day the
-    /// subscription opened. A line's price says
+    /// at the end of each billing period, the calendar month in UTC, from the
+    /// 1st to its last day. A line's price says
     /// nothing a client should read a product from: `organization_capabilities`
     /// on `getMyOrganizations` says which products the organization holds. An
     /// organization that has never held one, as before its first card opens

@@ -72,6 +72,28 @@ enum PackageTree {
     }
   }
 
+  /// readerFiles lists every hand-written Swift file a reader's text can come from, by its path
+  /// from the repository's root: every shipped target's under `Sources/`, the examples' under
+  /// `Examples/`, and the outside-in consumer's under `Tests/Consumer/Sources/`, which prints the
+  /// README's snippets. A printed `Generated/` directory is its printer's to write.
+  static func readerFiles() throws -> [SourceFile] {
+    guard let root else {
+      throw Unreadable(description: "no Package.swift above \(#filePath)")
+    }
+    var paths = try shippedFiles().map { "Sources/\($0.target)/\($0.relativePath)" }
+    for directory in ["Examples", "Tests/Consumer/Sources"] {
+      paths += SourceTree.swiftFiles(under: root.appendingPathComponent(directory)).map {
+        "\(directory)/\($0)"
+      }
+    }
+    return try paths.filter { !$0.split(separator: "/").contains("Generated") }.map { path in
+      guard let text = SourceTree.read(root.appendingPathComponent(path)) else {
+        throw Unreadable(description: "\(path) cannot be read")
+      }
+      return SourceFile(path: path, source: SwiftLexer.lex(text))
+    }
+  }
+
   static func describe(_ findings: [BoundaryRules.Finding]) -> String {
     findings.map { "\($0.file):\($0.line): \($0.message)" }.joined(separator: "\n")
   }

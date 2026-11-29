@@ -100,7 +100,9 @@ enum Profile {
     for row in waypointRows {
       let cell = waypointRowCell(
         row, column: .cutoff, glyphs: ElementsScope.standard.markerGlyphs, units: units,
-        formatCutoffAt: { $0.formatted(date: .omitted, time: .shortened) })
+        formatCutoffAt: {
+          formatDateTime($0, locale: "fr-FR", timeZone: "Europe/Paris", timeLength: .short) ?? ""
+        })
       if case .cutoff(let moment) = cell {
         read.append(moment ?? "")
       }
@@ -111,7 +113,11 @@ enum Profile {
     if let place = resolved.waypoints.first {
       let facts = waypointCard(
         place.details, scope: .standard, units: units,
-        formatCutoffAt: { $0.formatted(date: .abbreviated, time: .shortened) })
+        formatCutoffAt: {
+          formatDateTime(
+            $0, locale: "fr-FR", timeZone: "Europe/Paris", dateLength: .medium, timeLength: .short)
+            ?? ""
+        })
       read += [facts.headline ?? ""] + facts.services.map(\.name)
       read += (facts.contact + facts.timing).map { "\($0.label): \($0.value) \($0.href ?? "")" }
       read += facts.fields.map(\.value) + facts.links.map(\.label) + facts.photos.map(\.url)
@@ -167,7 +173,10 @@ enum Profile {
             units: UnitPreferences(language: "fr"), coloring: .slope(),
             parts: [.amenities, .tooltip, .elevationAxis, .distanceAxis, .sections, .navigator],
             anchor: .window, window: $window, markerColor: "#e03131",
-            formatCutoffAt: { $0.formatted(date: .omitted, time: .shortened) },
+            formatCutoffAt: {
+              formatDateTime($0, locale: "fr-FR", timeZone: "Europe/Paris", timeLength: .short)
+                ?? ""
+            },
             onWaypointTap: { id in _ = id }, onError: { error in _ = error }
           )
           .frame(height: 260)
@@ -179,7 +188,10 @@ enum Profile {
             ItineraryWaypointTable(
               itineraryId: "itin_abc", cache: itineraries, map: map,
               picked: $picked,
-              formatCutoffAt: { $0.formatted(date: .omitted, time: .shortened) })
+              formatCutoffAt: {
+                formatDateTime($0, locale: "fr-FR", timeZone: "Europe/Paris", timeLength: .short)
+                  ?? ""
+              })
           }
         }
         .mountayaScope(ElementsScopeStatement(language: .fr))
@@ -221,7 +233,12 @@ enum Profile {
           .frame(width: 96, height: 24)
           WaypointCard(
             place: place, units: UnitPreferences(language: "en"),
-            formatCutoffAt: { $0.formatted(date: .abbreviated, time: .shortened) },
+            formatCutoffAt: {
+              formatDateTime(
+                $0, locale: "fr-FR", timeZone: "Europe/Paris", dateLength: .medium,
+                timeLength: .short)
+                ?? ""
+            },
             strings: ["waypointCard.empty": "Nothing recorded"])
           WaypointCard(place: place, strings: nil) { photo in
             Text(verbatim: photo.caption ?? photo.url)

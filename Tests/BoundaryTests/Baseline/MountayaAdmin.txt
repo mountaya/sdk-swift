@@ -684,8 +684,10 @@ AdminSchema.OrganizationSubscription.currency  var currency: String
 AdminSchema.OrganizationSubscription.current_period_end_at  var current_period_end_at: Date
 AdminSchema.OrganizationSubscription.discount  var discount: AdminSchema.SubscriptionDiscount?
 AdminSchema.OrganizationSubscription.encode(to:)  func encode(to encoder: any Encoder) throws
+AdminSchema.OrganizationSubscription.end_reason  var end_reason: AdminSchema.SubscriptionEndReason?
+AdminSchema.OrganizationSubscription.ended_at  var ended_at: Date?
 AdminSchema.OrganizationSubscription.init(from:)  init(from decoder: any Decoder) throws
-AdminSchema.OrganizationSubscription.init(status:collection_method:currency:items:current_period_end_at:cancel_at_period_end:paused:configure:)  init(status: AdminSchema.SubscriptionStatus, collection_method: AdminSchema.SubscriptionCollectionMethod, currency: String, items: [AdminSchema.OrganizationSubscriptionItem], current_period_end_at: Date, cancel_at_period_end: Bool, paused: Bool, configure: (inout AdminSchema.OrganizationSubscription) -> Void = { _ in })
+AdminSchema.OrganizationSubscription.init(status:collection_method:currency:items:current_period_end_at:cancel_at_period_end:paused:ended_at:end_reason:configure:)  init(status: AdminSchema.SubscriptionStatus, collection_method: AdminSchema.SubscriptionCollectionMethod, currency: String, items: [AdminSchema.OrganizationSubscriptionItem], current_period_end_at: Date, cancel_at_period_end: Bool, paused: Bool, ended_at: Date?, end_reason: AdminSchema.SubscriptionEndReason?, configure: (inout AdminSchema.OrganizationSubscription) -> Void = { _ in })
 AdminSchema.OrganizationSubscription.items  var items: [AdminSchema.OrganizationSubscriptionItem]
 AdminSchema.OrganizationSubscription.paused  var paused: Bool
 AdminSchema.OrganizationSubscription.status  var status: AdminSchema.SubscriptionStatus
@@ -784,8 +786,10 @@ AdminSchema.PreferencesUpdateParams.theme  var theme: RestSchema.Theme?
 AdminSchema.PromotionCodePreview  : Swift.Decodable, Swift.Encodable, Swift.Equatable, Swift.Hashable, Swift.Sendable
 AdminSchema.PromotionCodePreview  struct PromotionCodePreview
 AdminSchema.PromotionCodePreview.amount_off  var amount_off: Int64?
+AdminSchema.PromotionCodePreview.covers_through  var covers_through: String?
 AdminSchema.PromotionCodePreview.currency  var currency: String?
 AdminSchema.PromotionCodePreview.duration  var duration: String?
+AdminSchema.PromotionCodePreview.duration_in_months  var duration_in_months: Int64?
 AdminSchema.PromotionCodePreview.encode(to:)  func encode(to encoder: any Encoder) throws
 AdminSchema.PromotionCodePreview.init(from:)  init(from decoder: any Decoder) throws
 AdminSchema.PromotionCodePreview.init(valid:configure:)  init(valid: Bool, configure: (inout AdminSchema.PromotionCodePreview) -> Void = { _ in })
@@ -910,14 +914,27 @@ AdminSchema.SubscriptionCollectionMethod.sendInvoice  static let sendInvoice: Ad
 AdminSchema.SubscriptionDiscount  : Swift.Decodable, Swift.Encodable, Swift.Equatable, Swift.Hashable, Swift.Sendable
 AdminSchema.SubscriptionDiscount  struct SubscriptionDiscount
 AdminSchema.SubscriptionDiscount.amount_off  var amount_off: Int64?
+AdminSchema.SubscriptionDiscount.covers_through  var covers_through: String?
 AdminSchema.SubscriptionDiscount.currency  var currency: String?
 AdminSchema.SubscriptionDiscount.duration  var duration: String
 AdminSchema.SubscriptionDiscount.encode(to:)  func encode(to encoder: any Encoder) throws
 AdminSchema.SubscriptionDiscount.ends_at  var ends_at: Date?
-AdminSchema.SubscriptionDiscount.init(duration:ends_at:label:configure:)  init(duration: String, ends_at: Date?, label: String, configure: (inout AdminSchema.SubscriptionDiscount) -> Void = { _ in })
+AdminSchema.SubscriptionDiscount.init(duration:ends_at:covers_through:label:configure:)  init(duration: String, ends_at: Date?, covers_through: String?, label: String, configure: (inout AdminSchema.SubscriptionDiscount) -> Void = { _ in })
 AdminSchema.SubscriptionDiscount.init(from:)  init(from decoder: any Decoder) throws
 AdminSchema.SubscriptionDiscount.label  var label: String
 AdminSchema.SubscriptionDiscount.percent_off  var percent_off: Double?
+AdminSchema.SubscriptionEndReason  : Swift.CodingKeyRepresentable, Swift.Decodable, Swift.Encodable, Swift.Equatable, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift.ExpressibleByStringLiteral, Swift.ExpressibleByUnicodeScalarLiteral, Swift.Hashable, Swift.RawRepresentable, Swift.Sendable
+AdminSchema.SubscriptionEndReason  struct SubscriptionEndReason
+AdminSchema.SubscriptionEndReason.codingKey  var codingKey: any CodingKey { get }
+AdminSchema.SubscriptionEndReason.encode(to:)  func encode(to encoder: any Encoder) throws
+AdminSchema.SubscriptionEndReason.init(codingKey:)  init?<Key>(codingKey: Key) where Key : CodingKey
+AdminSchema.SubscriptionEndReason.init(from:)  init(from decoder: any Decoder) throws
+AdminSchema.SubscriptionEndReason.init(rawValue:)  init(rawValue: String)
+AdminSchema.SubscriptionEndReason.init(stringLiteral:)  init(stringLiteral value: String)
+AdminSchema.SubscriptionEndReason.paymentDisputed  static let paymentDisputed: AdminSchema.SubscriptionEndReason
+AdminSchema.SubscriptionEndReason.paymentFailed  static let paymentFailed: AdminSchema.SubscriptionEndReason
+AdminSchema.SubscriptionEndReason.rawValue  let rawValue: String
+AdminSchema.SubscriptionEndReason.requested  static let requested: AdminSchema.SubscriptionEndReason
 AdminSchema.SubscriptionStatus  : Swift.CodingKeyRepresentable, Swift.Decodable, Swift.Encodable, Swift.Equatable, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift.ExpressibleByStringLiteral, Swift.ExpressibleByUnicodeScalarLiteral, Swift.Hashable, Swift.RawRepresentable, Swift.Sendable
 AdminSchema.SubscriptionStatus  struct SubscriptionStatus
 AdminSchema.SubscriptionStatus.active  static let active: AdminSchema.SubscriptionStatus
@@ -942,11 +959,27 @@ AdminSchema.TaxId.init(from:)  init(from decoder: any Decoder) throws
 AdminSchema.TaxId.init(type:value:configure:)  init(type: String, value: String, configure: (inout AdminSchema.TaxId) -> Void = { _ in })
 AdminSchema.TaxId.type  var type: String
 AdminSchema.TaxId.value  var value: String
+AdminSchema.UsageClientName  : Swift.CodingKeyRepresentable, Swift.Decodable, Swift.Encodable, Swift.Equatable, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift.ExpressibleByStringLiteral, Swift.ExpressibleByUnicodeScalarLiteral, Swift.Hashable, Swift.RawRepresentable, Swift.Sendable
+AdminSchema.UsageClientName  struct UsageClientName
+AdminSchema.UsageClientName.codingKey  var codingKey: any CodingKey { get }
+AdminSchema.UsageClientName.encode(to:)  func encode(to encoder: any Encoder) throws
+AdminSchema.UsageClientName.init(codingKey:)  init?<Key>(codingKey: Key) where Key : CodingKey
+AdminSchema.UsageClientName.init(from:)  init(from decoder: any Decoder) throws
+AdminSchema.UsageClientName.init(rawValue:)  init(rawValue: String)
+AdminSchema.UsageClientName.init(stringLiteral:)  init(stringLiteral value: String)
+AdminSchema.UsageClientName.rawValue  let rawValue: String
+AdminSchema.UsageClientName.sdkDart  static let sdkDart: AdminSchema.UsageClientName
+AdminSchema.UsageClientName.sdkKotlin  static let sdkKotlin: AdminSchema.UsageClientName
+AdminSchema.UsageClientName.sdkSwift  static let sdkSwift: AdminSchema.UsageClientName
+AdminSchema.UsageClientName.sdkTypescript  static let sdkTypescript: AdminSchema.UsageClientName
+AdminSchema.UsageClientName.unknown  static let unknown: AdminSchema.UsageClientName
 AdminSchema.UsageDataPoint  : Swift.Decodable, Swift.Encodable, Swift.Equatable, Swift.Hashable, Swift.Sendable
 AdminSchema.UsageDataPoint  struct UsageDataPoint
+AdminSchema.UsageDataPoint.client_name  var client_name: AdminSchema.UsageClientName
+AdminSchema.UsageDataPoint.client_version  var client_version: String?
 AdminSchema.UsageDataPoint.date  var date: String
 AdminSchema.UsageDataPoint.encode(to:)  func encode(to encoder: any Encoder) throws
-AdminSchema.UsageDataPoint.init(date:resource_type:surface:metric:status_class:value:configure:)  init(date: String, resource_type: AdminSchema.UsageDataResourceType, surface: AdminSchema.UsageDataSurface, metric: AdminSchema.UsageMetric, status_class: AdminSchema.UsageStatusClass, value: Int64, configure: (inout AdminSchema.UsageDataPoint) -> Void = { _ in })
+AdminSchema.UsageDataPoint.init(date:resource_type:surface:client_name:client_version:metric:status_class:value:configure:)  init(date: String, resource_type: AdminSchema.UsageDataResourceType, surface: AdminSchema.UsageDataSurface, client_name: AdminSchema.UsageClientName, client_version: String?, metric: AdminSchema.UsageMetric, status_class: AdminSchema.UsageStatusClass, value: Int64, configure: (inout AdminSchema.UsageDataPoint) -> Void = { _ in })
 AdminSchema.UsageDataPoint.init(from:)  init(from decoder: any Decoder) throws
 AdminSchema.UsageDataPoint.metric  var metric: AdminSchema.UsageMetric
 AdminSchema.UsageDataPoint.resource_type  var resource_type: AdminSchema.UsageDataResourceType
@@ -1021,9 +1054,11 @@ AdminSchema.UsageStatusClass.init(stringLiteral:)  init(stringLiteral value: Str
 AdminSchema.UsageStatusClass.rawValue  let rawValue: String
 AdminSchema.UsageTilePoint  : Swift.Decodable, Swift.Encodable, Swift.Equatable, Swift.Hashable, Swift.Sendable
 AdminSchema.UsageTilePoint  struct UsageTilePoint
+AdminSchema.UsageTilePoint.client_name  var client_name: AdminSchema.UsageClientName
+AdminSchema.UsageTilePoint.client_version  var client_version: String?
 AdminSchema.UsageTilePoint.date  var date: String
 AdminSchema.UsageTilePoint.encode(to:)  func encode(to encoder: any Encoder) throws
-AdminSchema.UsageTilePoint.init(date:resource_type:surface:status_class:requests:configure:)  init(date: String, resource_type: AdminSchema.UsageTileResourceType, surface: AdminSchema.UsageTileSurface, status_class: AdminSchema.UsageStatusClass, requests: Int64, configure: (inout AdminSchema.UsageTilePoint) -> Void = { _ in })
+AdminSchema.UsageTilePoint.init(date:resource_type:surface:client_name:client_version:status_class:requests:configure:)  init(date: String, resource_type: AdminSchema.UsageTileResourceType, surface: AdminSchema.UsageTileSurface, client_name: AdminSchema.UsageClientName, client_version: String?, status_class: AdminSchema.UsageStatusClass, requests: Int64, configure: (inout AdminSchema.UsageTilePoint) -> Void = { _ in })
 AdminSchema.UsageTilePoint.init(from:)  init(from decoder: any Decoder) throws
 AdminSchema.UsageTilePoint.requests  var requests: Int64
 AdminSchema.UsageTilePoint.resource_type  var resource_type: AdminSchema.UsageTileResourceType

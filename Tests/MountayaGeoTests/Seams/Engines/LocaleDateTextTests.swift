@@ -17,7 +17,7 @@ struct LocaleDateTextTests {
     #expect(
       localeDateText(
         piDay, languageTag: "fr-FR", timeZone: "UTC", dateLength: .long, timeLength: nil)
-        == "14 mars 2026")
+        == "14\u{A0}mars\u{A0}2026")
     // Midnight in UTC is the evening before in New York.
     #expect(
       localeDateText(
@@ -66,7 +66,7 @@ struct LocaleDateTextTests {
     #expect(
       localeDateText(
         piDay, languageTag: "fr-FR", timeZone: "Asia/Kathmandu", dateLength: .short,
-        timeLength: .medium) == "14/03/2026 05:45:00")
+        timeLength: .medium) == "14/03/2026\u{A0}05:45:00")
   }
 
   /// The person's 12- or 24-hour setting is a preference `Locale.current` carries. The locale here
@@ -148,7 +148,7 @@ struct LocaleDateTextTests {
       for await text in group { all.insert(text) }
       return all
     }
-    #expect(written == ["March 14, 2026", "14 mars 2026"])
+    #expect(written == ["March 14, 2026", "14\u{A0}mars\u{A0}2026"])
   }
 
   /// 2026-03-14T09:26:53.900Z.
@@ -172,5 +172,51 @@ struct LocaleDateTextTests {
       localeMomentText(moment, languageTag: "en-GB", timeZone: "Europe/Paris"))
     #expect(paris.contains("10:26"), "\(paris)")
     #expect(localeMomentText(moment, languageTag: "en-GB", timeZone: "Not/AZone") == nil)
+  }
+
+  /// 2027-01-01T00:00:00Z, a Friday.
+  private let newYear = Date(timeIntervalSince1970: 1_798_761_600)
+
+  /// The first is the first in the zone written in, and the formatter of the first is the one the
+  /// cache keeps beside the formatter of every other day.
+  @Test("a French date on the first of a month writes 1er, in the zone it is placed in")
+  func frenchFirstOfMonth() {
+    // 23:30 in UTC on 30 November 2026 is 00:30 on 1 December in Paris.
+    let lateNovember = Date(timeIntervalSince1970: 1_796_081_400)
+    #expect(
+      localeDateText(
+        lateNovember, languageTag: "fr-FR", timeZone: "Europe/Paris", dateLength: .medium,
+        timeLength: nil) == "1er\u{A0}déc.\u{A0}2026")
+    #expect(
+      localeDateText(
+        lateNovember, languageTag: "fr-FR", timeZone: "UTC", dateLength: .medium, timeLength: nil)
+        == "30\u{A0}nov.\u{A0}2026")
+    // The cache keeps one formatter of each kind: the first and the day after alternate.
+    for _ in 0..<2 {
+      #expect(
+        localeDateText(
+          newYear, languageTag: "fr-CH", timeZone: "UTC", dateLength: .long, timeLength: nil)
+          == "1er\u{A0}janvier\u{A0}2027")
+      #expect(
+        localeDateText(
+          newYear.addingTimeInterval(86_400), languageTag: "fr-CH", timeZone: "UTC",
+          dateLength: .long, timeLength: nil) == "2\u{A0}janvier\u{A0}2027")
+    }
+    // English keeps its plain spaces and its number.
+    #expect(
+      localeDateText(
+        newYear, languageTag: "en-GB", timeZone: "UTC", dateLength: .long, timeLength: nil)
+        == "1 January 2027")
+  }
+
+  @Test("a French moment is set in French typography too, and an English one is left as written")
+  func frenchMoment() throws {
+    // 2026-08-01T09:26:00Z, a Saturday.
+    let august = Date(timeIntervalSince1970: 1_785_576_360)
+    let french = try #require(localeMomentText(august, languageTag: "fr-FR", timeZone: "UTC"))
+    #expect(french.contains("1er\u{A0}août"), "\(french)")
+    #expect(!french.contains(" "), "a French moment holds no breaking space: \(french)")
+    let british = try #require(localeMomentText(august, languageTag: "en-GB", timeZone: "UTC"))
+    #expect(british.contains("1 Aug"), "\(british)")
   }
 }

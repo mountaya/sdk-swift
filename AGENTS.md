@@ -2,7 +2,7 @@
 
 `sdk-swift` is Mountaya's Swift SDK, under construction. What is here is the package manifest,
 the gates, the conformance harness, the printer of the generated surface, and five products, all
-written against `schemas` at contract v0.9.0, registry version 20, with its 262 capabilities, 226 run and 36 scoped, its model
+written against `schemas` at contract v0.10.0, registry version 21, with its 263 capabilities, 227 run and 36 scoped, its model
 and elements' data digesting to the `modelDigest` the client prints beside `schemaVersion`.
 `MountayaClient`, the client's core: every `transport.*` capability passes its fixture but the
 browser's secret key, which is scoped, and every request leaves through `SystemExchange`, over
@@ -359,7 +359,7 @@ mise run release <version> --check  # every check, and what a release would do; 
 
 **No failure is expected.** Every case of every runner passes on macOS, on the iOS simulator and
 in both Linux containers, and so does `every capability has a runner or a scope sentence`: every
-capability the registry declares has its runner or its scope sentence, 226 of the 262 run, the 45
+capability the registry declares has its runner or its scope sentence, 227 of the 263 run, the 45
 `map.*` ones by the map engine, its rules and the editing engine's magnet, and the other 36, every
 `studio.*` entry and `transport.browser.secret-key`, reported `scoped`, as `sdk-kotlin` and
 `sdk-dart` report them, and so does

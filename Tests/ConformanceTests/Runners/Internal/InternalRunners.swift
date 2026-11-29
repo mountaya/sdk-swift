@@ -14,6 +14,7 @@ enum InternalRunners {
     dataApqRefusal,
     retryTimeout,
     browserCookieMode,
+    clientHeader,
     requestFormParts,
     eventsReconnect,
     eventsStall,

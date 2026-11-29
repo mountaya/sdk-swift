@@ -98,12 +98,12 @@ extension PublicRunners {
 
   /// formatLocaleServices answers a number, a date or a time of day written by the platform's
   /// locale services for the case's `locale`, never assembled. A number takes the one option the
-  /// fixture names, `maximumFractionDigits`; an instant is the fixture's `referenceDate` in its
-  /// `timeZone`, the two constants every `dateTime` case reads, or in the zone the case names, its
-  /// date at the `DateLength` its `dateLength` names, its time of day at the `TimeLength` its
-  /// `timeLength` names, or both, and null where the zone data holds no such zone. A case naming
-  /// neither length, a length neither type holds, or any other option fails rather than being
-  /// read past.
+  /// fixture names, `maximumFractionDigits`; an instant is the case's `instant`, or the fixture's
+  /// `referenceDate` where it names none, in the fixture's `timeZone` or in the zone the case names,
+  /// its date at the `DateLength` its `dateLength` names, its time of day at the `TimeLength` its
+  /// `timeLength` names, or both, a French one set in French typography, and null where the zone
+  /// data holds no such zone. A case naming neither length, a length neither type holds, or any
+  /// other option fails rather than being read past.
   ///
   /// The strings are those CLDR 44 to 48 write alike, as the fixture's description scopes them: a
   /// platform whose data writes another fails the case there, and no digit is assembled to match.
@@ -148,8 +148,10 @@ extension PublicRunners {
         throw FixtureError(description: "the fixture declares no constants")
       }
       let zone = try input.optionalString(at: "timeZone") ?? constants.string(at: "timeZone")
+      let instant =
+        try input.optionalString(at: "instant") ?? constants.string(at: "referenceDate")
       let text = formatDateTime(
-        try GeoProfileFixtures.instant(try constants.string(at: "referenceDate")),
+        try GeoProfileFixtures.instant(instant),
         locale: locale, timeZone: zone, dateLength: dateLength, timeLength: timeLength)
       return .value(text.map(OrderedJSON.string) ?? .null)
     case let kind:

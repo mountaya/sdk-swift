@@ -10,7 +10,9 @@
   /// (`geo.profile.waypoint-card`).
   ///
   /// ```swift
-  /// WaypointCard(place: place, formatCutoffAt: { $0.formatted(date: .omitted, time: .shortened) })
+  /// WaypointCard(
+  ///   place: place,
+  ///   formatCutoffAt: { formatDateTime($0, locale: "fr-FR", timeZone: "Europe/Paris", timeLength: .short) ?? "" })
   /// ```
   ///
   /// The line under the name is the author's description, else the summary the place's record

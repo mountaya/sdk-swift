@@ -1,5 +1,5 @@
-// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.9.0,
-// model digest f9ded6dd4ca71cb8f89c6974c42adec77509ee9a19e5afd01c31b6ea9dcc33ea.
+// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
+// model digest d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -46,6 +46,18 @@ extension AdminSchema {
     /// a string rather than as an enum this contract would have to bump a tag
     /// to widen.
     public var duration: String?
+    /// How many months a `repeating` code repeats for, as the payment provider
+    /// counts them from the moment the subscription opens. Present only when
+    /// `valid` is true and `duration` is `repeating`. `covers_through` says
+    /// which calendar months that covers.
+    public var duration_in_months: Int64?
+    /// For a `repeating` code, the last day of usage, in UTC, it would cover if
+    /// the subscription it discounts opened now, as
+    /// `SubscriptionDiscount.covers_through` counts it: the part of the month
+    /// the subscription opens in and the full calendar months after it, so a
+    /// client can say what the code covers before the card is added. Present
+    /// only when `valid` is true and `duration` is `repeating`.
+    public var covers_through: String?
 
     /// Creates a `PromotionCodePreview` from the properties the contract requires, the optional
     /// ones being set in `configure`.
@@ -59,6 +71,8 @@ extension AdminSchema {
       self.amount_off = nil
       self.currency = nil
       self.duration = nil
+      self.duration_in_months = nil
+      self.covers_through = nil
       configure(&self)
     }
 
@@ -71,6 +85,9 @@ extension AdminSchema {
       self.amount_off = try container.decodeIfPresent(Int64.self, forKey: "amount_off")
       self.currency = try container.decodeIfPresent(String.self, forKey: "currency")
       self.duration = try container.decodeIfPresent(String.self, forKey: "duration")
+      self.duration_in_months = try container.decodeIfPresent(
+        Int64.self, forKey: "duration_in_months")
+      self.covers_through = try container.decodeIfPresent(String.self, forKey: "covers_through")
     }
 
     /// Writes a `PromotionCodePreview` as the JSON object the contract describes.
@@ -82,6 +99,8 @@ extension AdminSchema {
       try container.encodeIfPresent(self.amount_off, forKey: "amount_off")
       try container.encodeIfPresent(self.currency, forKey: "currency")
       try container.encodeIfPresent(self.duration, forKey: "duration")
+      try container.encodeIfPresent(self.duration_in_months, forKey: "duration_in_months")
+      try container.encodeIfPresent(self.covers_through, forKey: "covers_through")
     }
   }
 }

@@ -19,8 +19,8 @@ panel control out of any stack opens, whose space and width each SDK takes its o
 §1 points here in a sentence, and `sdk-kotlin` and `sdk-dart` read the same list and keep no copy:
 a gap in the contract is a gap for every SDK.
 
-The contract these were read against is v0.9.0, registry version 20, its model and elements'
-data digesting to `f9ded6dd4ca71cb8f89c6974c42adec77509ee9a19e5afd01c31b6ea9dcc33ea`
+The contract these were read against is v0.10.0, registry version 21, its model and elements'
+data digesting to `d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb`
 (`sdk/SPEC.md` §11). A row the contract has since closed is removed rather than kept as history.
 
 ## How to read a row

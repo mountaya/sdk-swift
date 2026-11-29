@@ -262,6 +262,74 @@ struct BoundaryRulesTests {
     )
   }
 
+  // MARK: Dates
+
+  @Test(
+    "a date written for a reader outside the date home fails",
+    arguments: [
+      "let f = DateFormatter()", "let f = DateIntervalFormatter()",
+      "let f = DateComponentsFormatter()", "let f = RelativeDateTimeFormatter()",
+      "formatter.setLocalizedDateFormatFromTemplate(\"EEEdMMM\")",
+      "let s = Date.FormatStyle(date: .abbreviated)", "let s = Date.IntervalFormatStyle()",
+      "let s = Date.RelativeFormatStyle()", "let s = Date.VerbatimFormatStyle(format: f)",
+      "let t = cutoff.formatted(date: .omitted, time: .shortened)",
+      "let t = cutoff.formatted(.dateTime.day().month())",
+      "let t = cutoff.formatted(.relative(presentation: .named))",
+      "let t = (start..<end).formatted(.interval)",
+      "Text(cutoff, style: .date)", "Text(cutoff, style: .time)",
+      "Text(cutoff, style: .relative)", "Text(timerInterval: start...end)",
+      "DatePicker(\"Leaves\", selection: $leaves)",
+    ]
+  )
+  func dateWriters(source: String) {
+    let lexed = SwiftLexer.lex(source)
+
+    #expect(
+      !BoundaryRules.dateWriting(
+        path: "Sources/MountayaElements/Renderer/Views/WaypointCard.swift", source: lexed
+      ).isEmpty, "\(source)")
+    #expect(
+      !BoundaryRules.dateWriting(path: "Examples/Trail/Sources/Trail/X.swift", source: lexed)
+        .isEmpty)
+    #expect(BoundaryRules.dateWriting(path: BoundaryRules.dateHome, source: lexed).isEmpty)
+  }
+
+  @Test("a planted date writer is named, with the line it stands on")
+  func dateWriterFinding() {
+    let source = """
+      import Foundation
+
+      func cutoffText(_ cutoff: Date) -> String {
+        cutoff.formatted(date: .omitted, time: .shortened)
+      }
+      """
+    let findings = BoundaryRules.dateWriting(
+      path: "Sources/MountayaGeo/Profile/Rules/X.swift", source: SwiftLexer.lex(source))
+
+    #expect(findings.map(\.line) == [4])
+    #expect(findings.first?.message.contains(".formatted(date:") == true)
+    #expect(findings.first?.message.contains(BoundaryRules.dateHome) == true)
+  }
+
+  @Test("a number's format, an instant built, a machine's date and a comment are no date written")
+  func notDateWriters() {
+    let source = """
+      let text = value.formatted(style)
+      let style = FloatingPointFormatStyle<Double>(locale: locale)
+      let instant = Date(timeIntervalSince1970: 0)
+      let stamp = ISO8601DateFormatter().string(from: instant)
+      let stamped = instant.formatted(.iso8601)
+      self.interval = interval
+      // A DateFormatter and `.formatted(date:)` are refused outside the home.
+      let quoted = "Date.FormatStyle"
+      """
+
+    #expect(
+      BoundaryRules.dateWriting(
+        path: "Sources/MountayaClient/Sending/Rules/X.swift", source: SwiftLexer.lex(source)
+      ).isEmpty)
+  }
+
   // MARK: Suppressions
 
   private static let sentence = "The box is only read and written under its lock."

@@ -12,12 +12,37 @@ struct FormatDateTimeTests {
   func date() {
     #expect(formatDateTime(piDay, locale: "en-US", timeZone: "UTC") == "March 14, 2026")
     #expect(
-      formatDateTime(piDay, locale: "fr_FR", timeZone: "UTC", dateLength: .long) == "14 mars 2026")
+      formatDateTime(piDay, locale: "fr_FR", timeZone: "UTC", dateLength: .long)
+        == "14\u{A0}mars\u{A0}2026")
     #expect(
       formatDateTime(piDay, locale: "en-US", timeZone: "UTC", dateLength: .full)
         == "Saturday, March 14, 2026")
     #expect(
       formatDateTime(piDay, locale: "en-US", timeZone: "UTC", dateLength: .short) == "3/14/26")
+  }
+
+  /// 2027-01-01T00:00:00Z, a Friday.
+  private let newYear = Date(timeIntervalSince1970: 1_798_761_600)
+
+  /// French typography, which the locale services leave undone, is the rule's: the first beside
+  /// its month is `1er` and every space a no-break one, in every French region, and every other
+  /// language reads as its services write it.
+  @Test("a French date is set in French typography, and every other language is left as written")
+  func frenchTypography() {
+    #expect(
+      formatDateTime(newYear, locale: "fr-FR", timeZone: "UTC", dateLength: .medium)
+        == "1er\u{A0}janv.\u{A0}2027")
+    #expect(
+      formatDateTime(newYear, locale: "fr-CA", timeZone: "UTC", dateLength: .full)
+        == "vendredi\u{A0}1er\u{A0}janvier\u{A0}2027")
+    #expect(
+      formatDateTime(newYear, locale: "fr-FR", timeZone: "UTC", dateLength: .short) == "01/01/2027")
+    #expect(
+      formatDateTime(newYear, locale: "en-GB", timeZone: "UTC", dateLength: .long)
+        == "1 January 2027")
+    #expect(
+      formatDateTime(newYear, locale: "en-US", timeZone: "UTC", dateLength: .medium)
+        == "Jan 1, 2027")
   }
 
   /// The reference instant is 13:00 in Auckland, on New Zealand's daylight saving time: German
@@ -43,11 +68,12 @@ struct FormatDateTimeTests {
 
   @Test("a date with a time is joined as the locale joins a date of that length")
   func dateAndTime() {
-    // A short French date joins its time with a space, whatever the time's length.
+    // A short French date joins its time with a space, whatever the time's length, a no-break one
+    // as every space inside a French date is.
     #expect(
       formatDateTime(
         piDay, locale: "fr-FR", timeZone: "Asia/Kathmandu", dateLength: .short,
-        timeLength: .medium) == "14/03/2026 05:45:00")
+        timeLength: .medium) == "14/03/2026\u{A0}05:45:00")
     // A medium German date joins its time with a comma: never a separator of Geo's own.
     #expect(
       formatDateTime(

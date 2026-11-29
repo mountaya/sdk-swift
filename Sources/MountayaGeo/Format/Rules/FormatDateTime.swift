@@ -12,6 +12,13 @@ import Foundation
 /// hours, whatever clock the device is set to, and names no zone. A date with a time is joined as
 /// the locale joins a date of that length and a time, never by a separator of Geo's own.
 ///
+/// A date in French, whatever its region, is set in French typography, which the locale services
+/// leave undone: the first of a month beside its month is `1er`, `1er janv. 2027` at the medium date
+/// and `vendredi 1er janvier 2027` at the full one, the first being the zone's, and every space
+/// inside it, the one joining a date and a time among them, is a no-break space, so it never breaks
+/// across two lines. A day written in two digits, `01/01/2027`, is no ordinal. Every other language
+/// reads as its locale services write it, `Jan 1, 2027`.
+///
 /// The zone and the locale are arguments, never the platform's defaults, and the instant is placed
 /// at the offset the zone keeps at that instant, so 2026-03-14T00:00:00Z is 20:00 on the 13th in
 /// New York. It is written in the Gregorian calendar, whatever calendar the locale keeps or its

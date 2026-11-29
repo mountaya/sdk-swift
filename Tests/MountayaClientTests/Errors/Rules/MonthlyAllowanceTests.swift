@@ -11,20 +11,24 @@ struct MonthlyAllowanceTests {
   /// its second.
   private static let now = Date(timeIntervalSince1970: 1_794_614_400.25)
 
-  /// The policy an organization's allowance is counted under, a month long.
-  private static let monthPolicy = "\"month\";q=300000;w=2678400"
+  /// The last second of November 2026, UTC: a period's last second, which renews on the 1st.
+  private static let lastSecond = Date(timeIntervalSince1970: 1_796_083_199)
 
-  /// refusal is the error a `429` the API answers with these headers raises at `now`.
-  private static func refusal(_ headers: [String: String], code: String = "TOO_MANY_REQUESTS")
-    -> APIError
-  {
+  /// The policy an organization's allowance is counted under, a month long.
+  private static let monthPolicy = "\"month\";q=300000;w=2592000"
+
+  /// refusal is the error a `429` the API answers with these headers raises at `answeredAt`,
+  /// `now` unless said.
+  private static func refusal(
+    _ headers: [String: String], code: String = "TOO_MANY_REQUESTS", answeredAt: Date = now
+  ) -> APIError {
     AnswerError.error(
       status: 429,
       headers: headers,
       envelope: ErrorEnvelope.read(
         Data(#"{"errors":[{"message":"Allowance used.","extensions":{"code":"\#(code)"}}]}"#.utf8)
       ),
-      now: now,
+      now: answeredAt,
       idempotencyKey: nil
     )
   }
@@ -50,14 +54,14 @@ struct MonthlyAllowanceTests {
   @Test("the step names the seconds its wait names and the instant they end, to the second")
   func step() {
     #expect(
-      MonthlyAllowance.step(retryAfter: .seconds(1_036_800), answeredAt: Self.now)
+      MonthlyAllowance.step(retryAfter: .seconds(1_468_800), answeredAt: Self.now)
         == "The organization's monthly allowance on this API is spent: it renews when the next "
-        + "billing period begins in 1036800 seconds (at 2026-11-26T00:00:00Z), so this call is "
+        + "billing period begins in 1468800 seconds (at 2026-12-01T00:00:00Z), so this call is "
         + "not repeated before then. A larger allowance is set in the organization's agreement "
         + "with Mountaya (https://mountaya.com/en/contact/).")
     #expect(
-      MonthlyAllowance.step(retryAfter: .seconds(1), answeredAt: Self.now).contains(
-        "begins in 1 second (at 2026-11-14T00:00:01Z), so"))
+      MonthlyAllowance.step(retryAfter: .seconds(1), answeredAt: Self.lastSecond).contains(
+        "begins in 1 second (at 2026-12-01T00:00:00Z), so"))
   }
 
   @Test("a wait it does not know names no seconds, and an instant it cannot place names none")
@@ -79,38 +83,41 @@ struct MonthlyAllowanceTests {
   @Test("a 429 refused for the spent allowance says when it renews, after the API's words")
   func message() {
     let spent = Self.refusal([
-      "Retry-After": "1036800", "RateLimit": "\"month\";r=0;t=1036800",
+      "Retry-After": "1468800", "RateLimit": "\"month\";r=0;t=1468800",
       "RateLimit-Policy": Self.monthPolicy,
     ])
 
     #expect(spent.kind == .rateLimit)
-    #expect(spent.retryAfter == .seconds(1_036_800))
+    #expect(spent.retryAfter == .seconds(1_468_800))
     #expect(
       spent.description
         == "429 TOO_MANY_REQUESTS: Allowance used. The organization's monthly allowance on this "
-        + "API is spent: it renews when the next billing period begins in 1036800 seconds (at "
-        + "2026-11-26T00:00:00Z), so this call is not repeated before then. A larger allowance is "
+        + "API is spent: it renews when the next billing period begins in 1468800 seconds (at "
+        + "2026-12-01T00:00:00Z), so this call is not repeated before then. A larger allowance is "
         + "set in the organization's agreement with Mountaya (https://mountaya.com/en/contact/).")
     // In the last seconds of a period the wait is shorter than a minute's: the state, not the
     // wait, says it is the allowance.
     #expect(
-      Self.refusal([
-        "Retry-After": "1", "RateLimit": "\"month\";r=0;t=1", "RateLimit-Policy": Self.monthPolicy,
-      ]).description.contains("begins in 1 second (at 2026-11-14T00:00:01Z), so"))
+      Self.refusal(
+        [
+          "Retry-After": "1", "RateLimit": "\"month\";r=0;t=1",
+          "RateLimit-Policy": Self.monthPolicy,
+        ], answeredAt: Self.lastSecond
+      ).description.contains("begins in 1 second (at 2026-12-01T00:00:00Z), so"))
   }
 
   @Test("a per-minute refusal and a month with something left name a wait, and a ceiling its own")
   func otherRefusals() {
     let minute = Self.refusal([
-      "Retry-After": "23", "RateLimit": "\"month\";r=0;t=1036800, \"minute\";r=0;t=23",
+      "Retry-After": "23", "RateLimit": "\"month\";r=0;t=1468800, \"minute\";r=0;t=23",
       "RateLimit-Policy": Self.monthPolicy + ", \"minute\";q=60;w=60",
     ])
     let left = Self.refusal([
-      "Retry-After": "23", "RateLimit": "\"month\";r=41;t=1036800",
+      "Retry-After": "23", "RateLimit": "\"month\";r=41;t=1468800",
       "RateLimit-Policy": Self.monthPolicy,
     ])
     let ceiling = Self.refusal(
-      ["RateLimit": "\"month\";r=0;t=1036800", "RateLimit-Policy": Self.monthPolicy],
+      ["RateLimit": "\"month\";r=0;t=1468800", "RateLimit-Policy": Self.monthPolicy],
       code: "LIMIT_REACHED"
     )
 

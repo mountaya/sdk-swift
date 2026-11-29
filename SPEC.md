@@ -170,7 +170,7 @@ proves is compiled from this repository's Swift.
 
 ### What waits on the contract
 
-What `mountaya/schemas` leaves open at registry 19 is listed for every SDK in
+What `mountaya/schemas` leaves open at registry 21 is listed for every SDK in
 [`CONTRACT-GAPS.md`](CONTRACT-GAPS.md), with what each answers until the contract does, which
 `sdk-kotlin` and `sdk-dart` read here and keep no copy of.
 
@@ -1870,6 +1870,19 @@ anything but `MountayaElements`, or to Ferrostar from anything at all. A source
 scan passes on a product that reaches a forbidden dependency through a target it merely depends
 on, and that is exactly the shape that puts a renderer into a headless consumer's binary.
 
+**A date a reader is shown is written by Geo's date home alone, and a scan holds it so.**
+`Sources/MountayaGeo/Seams/Engines/LocaleDateText.swift`, under `formatDateTime`, a readout's
+dates and a time slider's moment, sets a French date in French typography, `1er` and the no-break
+space no locale service writes (§8), so a date written anywhere else reads `1 janv.` to every
+French reader of the surface it sits on, beside a surface that writes `1er janv.`.
+`BoundaryRules.dateWriting` refuses, outside that one file, every way Foundation and SwiftUI write
+a date for a reader: `DateFormatter`, `DateIntervalFormatter`, `DateComponentsFormatter`,
+`RelativeDateTimeFormatter`, `setLocalizedDateFormatFromTemplate`, the date format styles,
+`.formatted(date:time:)`, `.dateTime`, a `Text` of a date's style or a timer's, and `DatePicker`.
+It reads every shipped target, `Examples/` and the consumer package that prints the README's
+snippets, through the lexer, so a comment or a string never matches, and it leaves a printed
+`Generated/` directory, a number's format style and ISO 8601, a date written for a machine, alone.
+
 **Navigation links no library, and the scan and the walk hold it so.** Every product refuses an
 import of Ferrostar, `MountayaNavigation` as much as the others, and the built-artifact walk a
 path to it from any target: the navigation is Geo's machine with its guidance, Swift in this
@@ -2208,7 +2221,7 @@ follows is what they mean in Swift.
     style of that length in the three SDKs. A date with a time is joined by the formatter as ICU
     joins the two styles, by the locale's join for a date of that length (`sdk/SPEC.md` §7), never
     by a separator of Geo's: French joins a short date and a medium time with a space,
-    `14/03/2026 05:45:00`, and German a medium date and a short time with a comma,
+    `14/03/2026 05:45:00`, a no-break one, and German a medium date and a short time with a comma,
     `13.03.2026, 20:00`. A time keeps the locale's hour cycle, `13:00` in German and `오후 1:00` in
     Korean for one instant, whatever clock the device is set to: the person's 12- or 24-hour
     setting is a preference `Locale.current` carries, which a formatter handed that locale writes
@@ -2236,6 +2249,19 @@ follows is what they mean in Swift.
     in for the data, which a host's packages decide, as `sdk/SPEC.md` §7 states. The
     formatter's calendar takes the zone written in, never the process's own, which CoreFoundation
     loads by name too, so a server whose `TZ` names a legacy alias writes every zone it is asked.
+  - A date in French, the language of every tag whose language is `fr` whatever its region, is
+    set in French typography, which no locale service applies (`sdk/SPEC.md` §7): the first of a
+    month beside its month is `1er`, `1er janv. 2027`, and every space inside it a no-break space,
+    U+00A0, so it never breaks across two lines. `frenchDatePattern(_:firstOfMonth:)` rewrites the
+    pattern the formatter resolved, for the styles and for a time slider's template alike, its fields
+    left as the services wrote them: every space of its literal text, quoted or not, plain, thin or
+    narrow, becomes a no-break space, and where the pattern writes a month its day written as one
+    `d` becomes the literal `1er`, a day in two digits, `dd`, staying a number. The cache keeps the
+    formatter of the first beside the formatter of every other day, and a write picks one by the
+    instant's day of the month in the Gregorian calendar of the zone written in, so the first is the
+    zone's and a write builds nothing. Every other language is written as the formatter writes it.
+    Geo's date home, `Seams/Engines/LocaleDateText.swift`, is the one file that writes a date for a
+    reader, which a boundary scan holds (§7).
   - A measurement is the number set in a unit pattern of Geo's own table, CLDR 48's for the
     seven `Locales` languages, the table `geo.profile.unit-formatting` declares in its constants,
     the same as `sdk-kotlin`'s and `sdk-dart`'s, read by the primary subtag.

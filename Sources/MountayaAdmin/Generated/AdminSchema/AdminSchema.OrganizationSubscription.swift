@@ -1,5 +1,5 @@
-// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.9.0,
-// model digest f9ded6dd4ca71cb8f89c6974c42adec77509ee9a19e5afd01c31b6ea9dcc33ea.
+// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
+// model digest d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -41,6 +41,18 @@ extension AdminSchema {
     /// flag is here so a client can say that it was paused rather than
     /// canceled, which is a different thing to ask the payer to fix.
     public var paused: Bool
+    /// When the subscription ended, null while it has not. One that ran to the
+    /// end of its period ended at `current_period_end_at`; one ended inside it,
+    /// as at the end of dunning, ended earlier, while `current_period_end_at`
+    /// keeps the end of the month its period would have run to. The last day
+    /// it bills is the UTC day of the instant before it.
+    public var ended_at: Date?
+    /// Why the subscription ended, null while it has not, or when the payment
+    /// provider recorded no reason. An organization whose
+    /// subscription ended `payment-failed` still owes its unpaid invoices, the
+    /// final one included, and its first card or a reopen pays them before the
+    /// Data API opens again: `getOrganizationBillingInvoices` lists them.
+    public var end_reason: AdminSchema.SubscriptionEndReason?
     /// The discount on this subscription: on the Data API subscription, the one
     /// the promotion code given to `postOrganizationBillingProvision` put on it
     /// when the organization's first card opened it. Absent when it carries none.
@@ -56,6 +68,8 @@ extension AdminSchema {
       current_period_end_at: Date,
       cancel_at_period_end: Bool,
       paused: Bool,
+      ended_at: Date?,
+      end_reason: AdminSchema.SubscriptionEndReason?,
       configure: (inout Self) -> Void = { _ in }
     ) {
       self.status = status
@@ -65,6 +79,8 @@ extension AdminSchema {
       self.current_period_end_at = current_period_end_at
       self.cancel_at_period_end = cancel_at_period_end
       self.paused = paused
+      self.ended_at = ended_at
+      self.end_reason = end_reason
       self.discount = nil
       configure(&self)
     }
@@ -82,6 +98,9 @@ extension AdminSchema {
         Date.self, forKey: "current_period_end_at")
       self.cancel_at_period_end = try container.decode(Bool.self, forKey: "cancel_at_period_end")
       self.paused = try container.decode(Bool.self, forKey: "paused")
+      self.ended_at = try container.decodeWiredIfPresent(Date.self, forKey: "ended_at")
+      self.end_reason = try container.decodeIfPresent(
+        AdminSchema.SubscriptionEndReason.self, forKey: "end_reason")
       self.discount = try container.decodeIfPresent(
         AdminSchema.SubscriptionDiscount.self, forKey: "discount")
     }
@@ -96,6 +115,8 @@ extension AdminSchema {
       try container.encodeWired(self.current_period_end_at, forKey: "current_period_end_at")
       try container.encode(self.cancel_at_period_end, forKey: "cancel_at_period_end")
       try container.encode(self.paused, forKey: "paused")
+      try container.encodeWiredNullable(self.ended_at, forKey: "ended_at")
+      try container.encodeNullable(self.end_reason, forKey: "end_reason")
       try container.encodeIfPresent(self.discount, forKey: "discount")
     }
   }

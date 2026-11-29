@@ -1,5 +1,5 @@
-// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.9.0,
-// model digest f9ded6dd4ca71cb8f89c6974c42adec77509ee9a19e5afd01c31b6ea9dcc33ea.
+// Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
+// model digest d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -15,9 +15,8 @@ extension AdminSchema {
   public struct BillingUnitKind: RawRepresentable, Sendable, Hashable, Codable,
     CodingKeyRepresentable, ExpressibleByStringLiteral
   {
-    /// Billed per request, metered and invoiced in arrears at the end of each billing period, which
-    /// runs from the day of the month the subscription opened to the same day of the next month
-    /// rather than over a calendar month. The Data API is counted this way.
+    /// Billed per request, metered and invoiced in arrears at the end of each billing period, the
+    /// calendar month in UTC from the 1st to its last day. The Data API is counted this way.
     public static let perRequest: Self = "per-request"
 
     /// rawValue is the value as the wire spells it.
