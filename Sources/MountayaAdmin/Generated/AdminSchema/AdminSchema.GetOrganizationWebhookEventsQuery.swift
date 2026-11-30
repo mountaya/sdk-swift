@@ -1,5 +1,5 @@
 // Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
-// model digest d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
+// model digest 744f3d240ba3e214356b9940d4f1f2adb529efc333273dbdb36819f1f469eb40.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -50,9 +50,11 @@ extension AdminSchema {
     /// Keep only the events this API request recorded: the `X-Request-Id` its answer
     /// carried, 32 lowercase hexadecimal characters.
     public var request_id: String?
-    /// Keep only the events this kind of actor made.
+    /// Keep only the events this kind of actor made. `user` includes what
+    /// Mountaya's support made as a person, at their request.
     public var actor_type: AdminSchema.WebhookEventActorType?
-    /// Keep only the events this person made.
+    /// Keep only the events this person made, or Mountaya's support made as this
+    /// person, at their request.
     public var actor_user_id: String?
     /// Keep only the events with at least one delivery standing so: `exhausted` lists
     /// what an endpoint never received.

@@ -1,5 +1,5 @@
 // Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
-// model digest d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
+// model digest 744f3d240ba3e214356b9940d4f1f2adb529efc333273dbdb36819f1f469eb40.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -7,8 +7,9 @@ import Foundation
 import MountayaClient
 
 extension AdminSchema {
-  /// A new organization. The name is required. The website is optional and does
-  /// one thing: its host seeds the embed domain allowlist, so a new
+  /// A new organization. The name and the acceptance of the Terms of Service are
+  /// required. The website is optional and does one thing: its host seeds the embed domain
+  /// allowlist, so a new
   /// organization's keys work from its own site from the start. Omit it and the
   /// allowlist starts empty: no page but Mountaya's own can call the API with the
   /// organization's keys from a browser, and no site but Mountaya's own can frame
@@ -48,16 +49,26 @@ extension AdminSchema {
     /// Omitted or false, the organization is self-serve: it holds no product
     /// until its first card opens the metered Data API subscription.
     public var agreement_requested: Bool?
+    /// Whether the user the session token names accepts Mountaya's
+    /// [Terms of Service](https://mountaya.com/terms) on behalf of the new
+    /// organization, and confirms that it acts for business purposes. It must be
+    /// `true`: `false` is a `400` at `terms_accepted`, and nothing is created.
+    /// Mountaya keeps a dated record of the acceptance, with the version of the
+    /// terms and the user who accepted them, so send `true` only once that user
+    /// has accepted.
+    public var terms_accepted: Bool
 
     /// Creates a `OrganizationCreateParams` from the properties the contract requires, the optional
     /// ones being set in `configure`.
     public init(
       name: String,
+      terms_accepted: Bool,
       configure: (inout Self) -> Void = { _ in }
     ) {
       self.name = name
       self.website = nil
       self.agreement_requested = nil
+      self.terms_accepted = terms_accepted
       configure(&self)
     }
 
@@ -68,6 +79,7 @@ extension AdminSchema {
       self.website = try container.decodeWiredIfPresent(URI.self, forKey: "website")
       self.agreement_requested = try container.decodeIfPresent(
         Bool.self, forKey: "agreement_requested")
+      self.terms_accepted = try container.decode(Bool.self, forKey: "terms_accepted")
     }
 
     /// Writes a `OrganizationCreateParams` as the JSON object the contract describes.
@@ -76,6 +88,7 @@ extension AdminSchema {
       try container.encode(self.name, forKey: "name")
       try container.encodeWiredIfPresent(self.website, forKey: "website")
       try container.encodeIfPresent(self.agreement_requested, forKey: "agreement_requested")
+      try container.encode(self.terms_accepted, forKey: "terms_accepted")
     }
   }
 }

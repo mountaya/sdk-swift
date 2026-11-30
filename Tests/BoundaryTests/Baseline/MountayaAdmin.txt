@@ -570,8 +570,9 @@ AdminSchema.OrganizationCreateParams  struct OrganizationCreateParams
 AdminSchema.OrganizationCreateParams.agreement_requested  var agreement_requested: Bool?
 AdminSchema.OrganizationCreateParams.encode(to:)  func encode(to encoder: any Encoder) throws
 AdminSchema.OrganizationCreateParams.init(from:)  init(from decoder: any Decoder) throws
-AdminSchema.OrganizationCreateParams.init(name:configure:)  init(name: String, configure: (inout AdminSchema.OrganizationCreateParams) -> Void = { _ in })
+AdminSchema.OrganizationCreateParams.init(name:terms_accepted:configure:)  init(name: String, terms_accepted: Bool, configure: (inout AdminSchema.OrganizationCreateParams) -> Void = { _ in })
 AdminSchema.OrganizationCreateParams.name  var name: String
+AdminSchema.OrganizationCreateParams.terms_accepted  var terms_accepted: Bool
 AdminSchema.OrganizationCreateParams.website  var website: URI?
 AdminSchema.OrganizationEntitlementsEventObject  : Swift.Decodable, Swift.Encodable, Swift.Equatable, Swift.Hashable, Swift.Sendable
 AdminSchema.OrganizationEntitlementsEventObject  struct OrganizationEntitlementsEventObject

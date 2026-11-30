@@ -1,5 +1,5 @@
 // Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
-// model digest d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
+// model digest 744f3d240ba3e214356b9940d4f1f2adb529efc333273dbdb36819f1f469eb40.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -618,6 +618,10 @@ extension Mountaya.Admin {
     ///   Mountaya, as the agreement states, once an agreement covers it. Calls
     ///   from the organization's own servers, which name no page, work either
     ///   way.
+    /// - `terms_accepted` is required and must be `true`: the user the session token
+    ///   names accepts the Terms of Service on the organization's behalf, and
+    ///   Mountaya keeps a dated record of it. Left out, or `false`, the request is a
+    ///   400 and nothing is created.
     /// - A name of more than 30 characters as sent, or of fewer than 2 once leading
     ///   and trailing whitespace is trimmed, is a 400.
     /// - Send an `Idempotency-Key`: a create sent again without one makes a second

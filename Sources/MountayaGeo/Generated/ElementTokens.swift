@@ -1,6 +1,6 @@
 // swift-format-ignore-file
 // Printed by `swift run GenerateClient` from `sdk/elements/tokens.json`, model digest
-// d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
+// 744f3d240ba3e214356b9940d4f1f2adb529efc333273dbdb36819f1f469eb40.
 // Never edit it: a wrong value is a defect in `mountaya/schemas`, fixed there and printed
 // again (SPEC.md section 3).
 

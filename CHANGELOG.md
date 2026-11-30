@@ -47,6 +47,12 @@ Written against contract v0.10.0 of `mountaya/schemas` (registry version 21).
   every retry now ends `payment-failed`, with a final invoice for the requests made since the last
   one, and ends before its `current_period_end_at`. Both are required, so code that builds an
   `OrganizationSubscription` itself names them.
+- `MountayaAdmin`: `OrganizationCreateParams` carries `terms_accepted`, which must be `true`: the user the
+  session token names accepts the Terms of Service on the new organization's behalf and confirms
+  that it acts for business purposes, and Mountaya keeps a dated record of it. It is required by
+  its initializer, so code that creates an organization passes it, once
+  that user has accepted. The docs of `WebhookEventActorType` and of the events listing's filters
+  say that a change Mountaya's support makes as a person, at their request, reads as that person's.
 
 ## [0.1.0] - 2026-11-26
 

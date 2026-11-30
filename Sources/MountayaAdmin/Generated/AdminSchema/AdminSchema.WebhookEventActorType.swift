@@ -1,5 +1,5 @@
 // Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
-// model digest d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb.
+// model digest 744f3d240ba3e214356b9940d4f1f2adb529efc333273dbdb36819f1f469eb40.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -15,8 +15,8 @@ extension AdminSchema {
     CodingKeyRepresentable, ExpressibleByStringLiteral
   {
     /// A person, named by `actor.user_id`: the user a session token names, or a person signed in to
-    /// Mountaya's web application. The person declining an invitation is named by no
-    /// `actor.user_id`.
+    /// Mountaya's web application, Mountaya's support included when it acts as that person, at
+    /// their request. The person declining an invitation is named by no `actor.user_id`.
     public static let user: Self = "user"
     /// A request made under a publishable key with no user behind it, named by `actor.key_id`.
     public static let key: Self = "key"
