@@ -73,7 +73,8 @@ extension PublicRunners {
   /// `CameraFit` cannot hold, text or a duration of no finite length, are refused by the type
   /// before any call. A refused fit reads nothing, which the runner holds to. The options framed
   /// with are written as the case wrote them, a padding of one number for every edge as that
-  /// number.
+  /// number. A case stating a box asks the engine to frame it itself, `fitBounds(_:with:)`, which
+  /// frames nothing where it is refused.
   static let mapCameraFitOptions = Runner(id: "map.camera.fit-options", table: .public) {
     _, fixtureCase in
     let input = fixtureCase.input
@@ -86,9 +87,13 @@ extension PublicRunners {
     case .read(let read):
       fit = read
     }
+    let paddingAsOne = input["fit"]?["padding"]?.numberValue != nil
+    if input["bounds"] != nil {
+      return try await MapFixtures.framedBox(
+        try input.numbers(at: "bounds"), fit: fit ?? CameraFit(), paddingAsOne: paddingAsOne)
+    }
     let body = try MapFixtures.specificationBody(MapFixtures.collection)
     let exchange = MapFixtures.Serving { _ in (200, body) }
-    let paddingAsOne = input["fit"]?["padding"]?.numberValue != nil
     return try await MapFixtures.framedCollection(
       fit: fit, exchange: exchange, paddingAsOne: paddingAsOne)
   }
@@ -293,6 +298,30 @@ extension PublicRunners {
 }
 
 extension MapFixtures {
+  /// framedBox answers what the engine answers asked to frame `bounds` itself with `fit`, on the
+  /// scripted surface.
+  @MainActor
+  static func framedBox(_ bounds: [Double], fit: CameraFit, paddingAsOne: Bool) throws
+    -> RunnerOutcome
+  {
+    let map = MapEngine(client: try client(), geolocation: InertGeolocation())
+    let surface = ScriptedMapSurface(drawing: map)
+    do {
+      try map.fitBounds(bounds, with: fit)
+    } catch {
+      guard surface.frames.isEmpty else {
+        throw FixtureError(description: "a refused box was framed")
+      }
+      return .value(fitAnswer(drawn: false, fit: nil, refused: kind(error)))
+    }
+    guard let framed = surface.frames.first, surface.frames.count == 1 else {
+      throw FixtureError(description: "the box was not framed once")
+    }
+    return .value(
+      fitAnswer(
+        drawn: false, fit: fitOptions(framed.fit, paddingAsOne: paddingAsOne), refused: nil))
+  }
+
   /// framedCollection draws a collection's specification through `setCollection(_:fit:)` with
   /// `fit`, and answers what the call drew and framed it with.
   @MainActor
