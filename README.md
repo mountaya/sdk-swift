@@ -49,7 +49,7 @@ name it beside `MountayaClient`, and an app names it never.
 <!-- swift:skip a manifest, which Tests/Consumer/Package.swift declares the same way -->
 ```swift
 dependencies: [
-  .package(url: "https://github.com/mountaya/sdk-swift", from: "0.1.0")
+  .package(url: "https://github.com/mountaya/sdk-swift", from: "0.2.0")
 ],
 targets: [
   .target(
@@ -816,7 +816,7 @@ needs no trait: name it where you depend on the package, beside your client.
 <!-- swift:skip a manifest fragment, which Tests/Consumer/Package.swift declares the same way -->
 ```swift
 dependencies: [
-  .package(url: "https://github.com/mountaya/sdk-swift", from: "0.1.0")
+  .package(url: "https://github.com/mountaya/sdk-swift", from: "0.2.0")
 ],
 targets: [
   .target(
@@ -962,7 +962,7 @@ you depend on the package, which takes a tools 6.1 manifest or newer:
 <!-- swift:skip a manifest fragment, which Tests/MountayaElementsTests/Renderer/Package.swift declares the same way -->
 ```swift
 dependencies: [
-  .package(url: "https://github.com/mountaya/sdk-swift", from: "0.1.0", traits: ["Elements"])
+  .package(url: "https://github.com/mountaya/sdk-swift", from: "0.2.0", traits: ["Elements"])
 ],
 targets: [
   .target(

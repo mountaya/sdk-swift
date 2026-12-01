@@ -1,5 +1,5 @@
 // Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
-// model digest 744f3d240ba3e214356b9940d4f1f2adb529efc333273dbdb36819f1f469eb40.
+// model digest 4a5cea2609a33c4733e809e1cef3bc6ad90461551fbd4841d58989109c2890c2.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -8,10 +8,10 @@ import Foundation
 extension RestSchema {
   /// Stream event carrying one incremental piece of streamed assistant text, a
   /// live preview of the turn's answer. Deltas are best-effort: one can be lost,
-  /// they are never replayed, and a turn the server retries streams its text
-  /// again, so they need not add up to the final text. The matching `message`
-  /// event carries that text in full and is authoritative: a client that renders
-  /// deltas live replaces them with it rather than rendering both.
+  /// they are never replayed, and a turn the server retries may stream only part
+  /// of its text, or none, so they need not add up to the final text. The matching
+  /// `message` event carries that text in full and is authoritative: a client that
+  /// renders deltas live replaces them with it rather than rendering both.
   public struct AgentMessageDeltaEvent: Sendable, Hashable, Codable {
     /// Always `message-delta` on this event, and the value of the record's
     /// `event:` field. Branch on it to route the event; the enum carries every

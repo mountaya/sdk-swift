@@ -14,7 +14,7 @@ enum ClientIdentification {
   /// version is this package's version, and the one place the source writes it:
   /// `mise run version <X.Y.Z>` writes it here (`scripts/version.sh`), in the commit the release
   /// then tags, and the release refuses a version other than this one (`scripts/release.sh`).
-  static let version = "0.1.0"
+  static let version = "0.2.0"
 
   /// value is what the header carries.
   static let value = "mountaya-swift/\(version)"
