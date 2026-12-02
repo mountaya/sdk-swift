@@ -3,7 +3,7 @@
 # version: the format check and its never-force rules, the layout law, the naming law, and whether
 # the printed surface is what the contract prints.
 #
-#   bash scripts/lint-linux.sh <swift version>
+#   bash scripts/run-linux-lints.sh <swift version>
 #
 # The version comes from mise.toml, which is the one place it is written. The naming law reads
 # this host's symbol graphs; the declarations an iOS build alone compiles are read by the macOS
@@ -17,7 +17,7 @@ set -euo pipefail
 answer_help "$@"
 require_cmd docker "Docker Desktop, installed by hand"
 
-version="${1:?usage: bash scripts/lint-linux.sh <swift version>}"
+version="${1:?usage: bash scripts/run-linux-lints.sh <swift version>}"
 schemas="${MOUNTAYA_SCHEMAS_DIR:-$PWD/../schemas}"
 
 set -- --rm \

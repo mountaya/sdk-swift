@@ -4556,7 +4556,9 @@ more, and deletes them only with `-- --yes`, the person's to run and denied to a
 less than 35 GB free for a first gate or 15 GB for a later one, `MOUNTAYA_MIN_FREE_GB` asking for
 another figure, and names both: a build that runs the disk out of space fails part-way and stops
 every other program on the machine that writes. `.build` holds about 25 GB, so nobody copies the
-repository to build it elsewhere.
+repository to build it elsewhere. The disk check, measured where the repository's root is, and
+the clean's refusal to leave the repository are `scripts/lib/upkeep.sh`'s, rendered by `ai` and
+shared with `sdk-kotlin` and `sdk-dart`.
 
 ## 10. Release
 
@@ -4653,11 +4655,11 @@ repository to build it elsewhere.
   version other than `ClientIdentification.version` or than the README's install lines; no dated
   `CHANGELOG.md` section of it; a sibling that is not clean at the commit `siblings.lock` pins,
   which `sh .agents/siblings at-pins` names; a licence text that differs from sdk-typescript's
-  bytes; and, while `ci:local` has not passed on the commit, no booted simulator of the one
-  `mise.toml` names. `--check` stops there and changes nothing. It then says what it will do and
+  bytes. `--check` stops there and changes nothing. It then says what it will do and
   asks, and runs what no CI runner can, which holds the API baselines, the README's snippets, the
   licence, the hot-path budgets and the app's size: `mise run disk:check` on its own, since it
-  passes under CI without looking, then `CI=true mise run ci:local`, once per commit, a marker
+  passes under CI without looking, then starts the simulator `mise.toml` names where it is not
+  running, then `CI=true mise run ci:local`, once per commit, a marker
   under `.git/mountaya/release/` recording the pass. It tags the commit `v<version>`, annotated,
   with the version's section as its message, pushes the tag alone to Entire, and waits, ten
   minutes at most, until the mirror lists it, the tag being the publish. It makes no commit and

@@ -22,59 +22,25 @@
 #     the gate builds those packages into the root's `.build`, and the simulator tasks into theirs.
 # `--all` deletes every build directory instead, `.build` and the packages' own, which the next
 # gate builds again from nothing (about 25 GB). `--dry-run` lists what it would delete and deletes
-# nothing. Every path it deletes is one under the repository's own root, which it refuses to leave.
+# nothing. Every path it deletes is one under the repository's own root, which it refuses to leave
+# (remove, in lib/upkeep.sh).
 set -euo pipefail
 
 # shellcheck source=lib/common.sh
 . "$(dirname "$0")/lib/common.sh"
+# shellcheck source=lib/upkeep.sh
+. "$(dirname "$0")/lib/upkeep.sh"
 answer_help "$@"
 
-# Every path below is read from the repository's root, whatever directory it was run from.
-root="$(cd "$(dirname "$0")/.." && pwd -P)"
-cd "$root"
-
-usage="usage: bash scripts/clean.sh <swift> <swift floor> [--all] [--dry-run]"
-swift="${1:?$usage}"
-floor="${2:?$usage}"
+usage="bash scripts/clean.sh <swift> <swift floor> [--all] [--dry-run]"
+[ "$#" -ge 2 ] || die "The clean takes the Swift and the Swift floor mise.toml names." "$usage"
+swift="$1"
+floor="$2"
 shift 2
-all=0
-dry_run=0
-for argument in "$@"; do
-  case "$argument" in
-    --all) all=1 ;;
-    --dry-run) dry_run=1 ;;
-    --) ;;
-    *) die "Unknown argument: $argument" "bash scripts/clean.sh --help" ;;
-  esac
-done
+upkeep_options --all --dry-run -- "$@"
 
-freed_kb=0
-
-# human <kilobytes>: a size the way df and du print it to a person.
-human() {
-  awk -v k="$1" 'BEGIN { if (k >= 1048576) printf "%.1f GB", k / 1048576; else printf "%.0f MB", k / 1024 }'
-}
-
-# remove <path> <why>: deletes one path, or under --dry-run says it would, with its size. A path
-# whose directory leads out of the repository, through `..` or a link, is refused rather than
-# deleted; a link itself is deleted as a link, never what it leads to.
-remove() {
-  local target="$1" why="$2" kb resolved
-  [ -e "$target" ] || [ -L "$target" ] || return 0
-  resolved="$(cd "$(dirname "$target")" 2>/dev/null && pwd -P)/$(basename "$target")"
-  case "$resolved" in
-    "$root"/?*) ;;
-    *) die "Refused to delete ${target}: it lies outside the repository, at ${resolved}" ;;
-  esac
-  kb="$(du -sk "$target" 2>/dev/null | awk '{ print $1 }')"
-  freed_kb=$((freed_kb + ${kb:-0}))
-  if [ "$dry_run" = 1 ]; then
-    info "would delete ${target} ($(human "${kb:-0}")): ${why}"
-  else
-    rm -rf "$target"
-    info "deleted ${target} ($(human "${kb:-0}")): ${why}"
-  fi
-}
+# Every path below is read from the repository's root, whatever directory it was run from.
+cd "$upkeep_root"
 
 # The packages under Tests/ and Examples/ with a manifest of their own, each of which a resolve
 # fills a `.build` for.
@@ -84,7 +50,7 @@ nested_builds() {
   done
 }
 
-if [ "$all" = 1 ]; then
+if [ "$upkeep_all" = 1 ]; then
   remove .build "every build directory, rebuilt by the next gate"
   for nested in $(nested_builds); do
     remove "$nested" "every build directory, rebuilt by the next gate"
@@ -139,10 +105,4 @@ else
   done
 fi
 
-if [ "$freed_kb" = 0 ]; then
-  ok "Nothing to delete: every build directory here is one a pin uses"
-elif [ "$dry_run" = 1 ]; then
-  ok "$(human "$freed_kb") would be freed"
-else
-  ok "$(human "$freed_kb") freed"
-fi
+upkeep_tally "every build directory here is one a pin uses"

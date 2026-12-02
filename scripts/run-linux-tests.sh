@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the test suites in the official Swift container for one toolchain version.
 #
-#   bash scripts/test-linux.sh <swift version>
+#   bash scripts/run-linux-tests.sh <swift version>
 #
 # SWIFT_TEST_SKIP, when set, is passed to `swift test --skip`, for a run narrowed by hand; the
 # gate (`mise run ci`) sets nothing and runs every suite.
@@ -18,7 +18,7 @@ set -euo pipefail
 answer_help "$@"
 require_cmd docker "Docker Desktop, installed by hand"
 
-version="${1:?usage: bash scripts/test-linux.sh <swift version>}"
+version="${1:?usage: bash scripts/run-linux-tests.sh <swift version>}"
 schemas="${MOUNTAYA_SCHEMAS_DIR:-$PWD/../schemas}"
 ai="$PWD/../ai"
 

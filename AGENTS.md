@@ -194,6 +194,7 @@ mise run conformance:report   # writes sdk/reports/swift.json in the contract ch
 mise run version <version>    # write the release into the files: ClientIdentification.version, the README's install lines, CHANGELOG.md; an agent may run it
 mise run release <version>    # the person's: the checks, ci:local once per commit, the tag, its push alone to Entire, and the wait for the mirror
 mise run release <version> --check  # every check, and what a release would do; it runs, tags and pushes nothing
+mise run release <version> --devices  # start the simulator ci:local runs on where it is not running, and nothing else
 ```
 
 - `MOUNTAYA_CONFORMANCE_ONLY=transport.retry` narrows `conformance` to ids with that prefix.
@@ -310,7 +311,7 @@ mise run release <version> --check  # every check, and what a release would do; 
   (`.depot/workflows/ci.yml`, rendered from the manifest's one job, `linux`), with `schemas` and
   `ai` checked out beside this one at the commits `siblings.lock` pins: the format, layout and
   naming lints and the printed files' check, then every suite at the pinned toolchain and at the
-  floor, each in the Swift container (`scripts/lint-linux.sh`, `scripts/test-linux.sh`, which
+  floor, each in the Swift container (`scripts/run-linux-lints.sh`, `scripts/run-linux-tests.sh`, which
   mounts both checkouts read-only). It leaves to macOS what needs Xcode: the toolchain check, the
   Apple platform builds, the iOS simulator suites, the naming law over the iOS build, the API
   baselines, the skill's snippets type-checked for iOS and the size gate. A push CI passes is not done until
@@ -344,17 +345,19 @@ mise run release <version> --check  # every check, and what a release would do; 
   `v*` tag here, on Entire and on the mirror, a tag of it anywhere but on this commit, CI not
   finished green on the commit (Depot), a version other than `ClientIdentification.version` or the
   README's install lines, no dated `CHANGELOG.md` section of it, a sibling that is not clean at its
-  pin (`sh .agents/siblings at-pins`), a licence text that differs from sdk-typescript's, and, while
-  `ci:local` has not passed on the commit, no booted simulator of the one `mise.toml` names.
+  pin (`sh .agents/siblings at-pins`), and a licence text that differs from sdk-typescript's.
   `--check` stops there and changes nothing. It then says what it will do and asks, runs
-  `mise run disk:check` and `CI=true mise run ci:local` unless they passed here on the commit
-  already (a marker under `.git/mountaya/release/`), tags `v<version>`, annotated, with the
-  version's section as its message, pushes the tag alone to Entire, and waits, ten minutes at most,
+  `mise run disk:check`, starts the simulator `mise.toml` names where it is not running
+  (`release_start_simulator`, which stops the release where it cannot), and runs
+  `CI=true mise run ci:local`, unless they passed here on the commit already (a marker under
+  `.git/mountaya/release/`); `--devices` starts that simulator alone. It then tags `v<version>`,
+  annotated, with the version's section as its message, pushes the tag alone to Entire, and waits,
+  ten minutes at most,
   until the GitHub mirror lists it: the tag is the publish. It makes no commit and pushes no
   branch, and every step reads where it stands from the clone and the remotes, so run again after a
   stop it resumes. Nothing pushes to the mirror by hand: `.depot/workflows/mirror.yml`, rendered by
   `ai`, pushes every push of `main` and every `v*` tag from Entire, and makes the tag's GitHub
-  Release. `mise run test:release` (`scripts/test-release.sh`), which `ci:linux` runs, holds both
+  Release. `mise run test:release` (`scripts/release.test.sh`), which `ci:linux` runs, holds both
   scripts to all of it against fakes.
 
 **No failure is expected.** Every case of every runner passes on macOS, on the iOS simulator and
@@ -378,10 +381,11 @@ LICENSE.txt, LICENCE.fr.txt         the Mountaya SDK License 1.0, verbatim, the 
 CHANGELOG.md                        the package's versions, [Unreleased] first; held to the products' names by BoundaryTests
 scripts/version.sh                  `mise run version`: the version written into ClientIdentification.version, the README and CHANGELOG.md
 scripts/release.sh                  `mise run release`: the checks, ci:local once per commit, the tag, its push and the wait for the mirror
-scripts/test-release.sh             `mise run test:release`: both scripts against fakes, in a scratch workspace, which `ci:linux` runs
+scripts/release.test.sh             `mise run test:release`: both scripts against fakes, in a scratch workspace, which `ci:linux` runs
 scripts/clean.sh                    `mise run clean`: what the builds left in the repository and no longer use, the gate's first step
 scripts/clean-toolchains.sh         `mise run clean:toolchains`, the person's: the Linux images of a Swift no checkout pins
-scripts/test-linux.sh, lint-linux.sh  the suites and the lints in the Linux container, which `ci:linux` runs
+scripts/run-linux-tests.sh, run-linux-lints.sh  the suites and the lints in the Linux container, which `ci:linux` runs
+scripts/lib/                        common.sh, release.sh and upkeep.sh, rendered by `ai`: what the scripts share; scripts/README.md is their catalog
 .depot/workflows/ci.yml             rendered from .agents/manifest.json: `mise run ci:linux` on every push to Entire
 .depot/workflows/mirror.yml         rendered by `ai`: every push of `main` and every `v*` tag, from Entire to the GitHub mirror
 Sources/MountayaClient/<Topic>/<Kind>/   Contracts, Engines, Rules; Seams is a topic
@@ -503,10 +507,10 @@ Ask Entire Graph before searching by hand: `entire graph query --profile full "<
 ### Review and CI
 
 - Before you report a change done, run `sh .agents/siblings gate`. It runs the quick gate (`mise run ci:quick`) of every repository checked out beside this one that the change reaches, one at a time, with the render check of each one ai renders where ai changed and `mise run generate:check` where a sibling it reads changed; `sh .agents/siblings impact` lists them first, and why. A change to ai or schemas is done once every repository it reaches passes.
-- CI runs on Depot for every push to Entire (`.depot/workflows/ci.yml`): `mise run ci:linux`, part of the gate, as one job, a check on the commit. The whole gate, `mise run ci` (tests and the build), runs only where you work. Pre-commit runs formatting and linting (`mise run ci:quick`). Run the gate yourself before you report a change done. `depot ci run list` and `depot ci logs <run>` read CI's runs, and `depot ci run --workflow .depot/workflows/ci.yml` runs CI's part on your uncommitted changes.
+- CI runs on Depot for every push to Entire (`.depot/workflows/ci.yml`): `mise run ci:linux`, part of the gate, as one job, a check on the commit. The whole gate, `mise run ci` (tests and the build), runs only where you work. Pre-commit runs formatting and linting (`mise run ci:quick`). Run the gate yourself before you report a change done. `depot ci run list` and `depot ci logs <run>` read CI's runs, and `depot ci run --workflow .depot/workflows/ci.yml` runs CI's part on your uncommitted changes, with the Depot CLI `mise.toml` pins (an older one finds no repository behind an `entire://` remote).
 - CI builds against the sibling commits `siblings.lock` pins, fetched as the bundles each sibling's own CI publishes on every push. Pre-commit stops while any sibling checked out beside this one has uncommitted or untracked files or a HEAD no remote branch holds, naming each one and what to do. It then pins each sibling whose HEAD moved forward and stages the lock, so a commit pins the sibling commits it was tested against: it stops on a HEAD behind or diverged from its pin, it keeps the pins of a commit that changes the lock itself or concludes a merge, and `SIBLINGS_ALLOW_DRIFT=<name>` leaves a pin where it is, never past uncommitted or unpushed work. Pre-push stops a push whose commit carries no lock, which CI's checkout stops on, or whose pin no remote branch holds or its sibling's CI never ran on, so no bundle of it exists. `sh .agents/siblings status` shows each pin beside its sibling's HEAD and CI run, `sh .agents/siblings pin` moves pins by hand, and `sh .agents/siblings at-pins`, which a release runs before it tags, stops unless every sibling is checked out, clean and at its pin.
 - A release of this repository runs with the rest of the workspace's, from ../platform (`mise run release`), and is a person's. `mise run version <X.Y.Z>` writes it into the files, and an agent may run it; `mise run ci:local` is the part of the gate CI cannot run, which the release runs on the commit it tags; `mise run release <X.Y.Z>` tags the pushed commit CI passed, publishes what a registry lacks and waits for the mirror, and run again it resumes where it stopped.
-- Every push of `main` and of a release tag (`v*`) also reaches the read-only public mirror, https://github.com/mountaya/sdk-swift, which Depot CI pushes (`.depot/workflows/mirror.yml`) and nothing else does. Published metadata and links for readers name the mirror; contributors clone, push and review here.
+- Every push of `main` and of a release tag (`v*`) also reaches the read-only public mirror, https://github.com/mountaya/sdk-swift, which Depot CI pushes (`.depot/workflows/mirror.yml`); where it cannot, a person runs `bash .agents/mirror` from a clone, and nothing else writes it. Published metadata and links for readers name the mirror; contributors clone, push and review here.
 - Review happens on Entire trails. Read one with `entire trail show <number>` and answer its findings with `entire trail finding` (the `address-findings` skill). Creating, approving and merging a trail is the person's.
 - Entire's repository, trail, login and setup commands are the person's too: suggest them, never run them.
 

@@ -9,16 +9,21 @@
 #   mise run release <X.Y.Z> [--yes]
 #   mise run release <X.Y.Z> --check
 #   mise run release <X.Y.Z> --credentials
+#   mise run release <X.Y.Z> --devices
 #
 # <X.Y.Z> is the version `ClientIdentification.version` and the README's install lines name, with
 # a dated CHANGELOG.md section (`mise run version <X.Y.Z>` writes all three), past the newest `v*`
 # tag here, on Entire and on the mirror. The release runs from `main`, clean, at the commit
 # Entire's `main` is at, on which CI finished green, every sibling clean at its pin. CI runs the
 # Linux part of the gate; the release runs the rest, `mise run ci:local` (Xcode's builds, the
-# simulator's suites, the app's size), once per commit, before it tags. It asks before it does
-# anything; --yes answers yes. --check runs every check, says what a release would do, and changes
-# nothing. --credentials checks the credentials a release needs: none, for this repository. Run again after a stop, it resumes: ci:local passed on the commit, and the tag made here,
-# on Entire or on the mirror, are each taken as done. It makes no commit and pushes no branch. The
+# simulator's suites, the app's size), once per commit, before it tags, and starts the simulator it
+# runs on where it is not running: the one mise.toml names, ios_simulator on ios_runtime. It asks
+# before it does anything; --yes answers yes. --check runs every check, says what a release would
+# do, and changes nothing. --credentials checks the credentials a release needs: none, for this
+# repository. --devices starts the simulator ci:local runs on, where it is not running and ci:local
+# has not passed on the commit, and does nothing else: the workspace's release runs it first. Run
+# again after a stop, it resumes: ci:local passed on the commit, and the tag made here, on Entire
+# or on the mirror, are each taken as done. It makes no commit and pushes no branch. The
 # repository on Entire is the remote `origin`; RELEASE_ENTIRE_REMOTE names another, and
 # RELEASE_MIRROR_URL another mirror, for a test.
 # USAGE-END
@@ -28,12 +33,16 @@
 # mirror other than on this commit, a version not newer than every `v*` tag, no green CI run on
 # the commit); a version other than the one every request names, `ClientIdentification.version`,
 # or than the README's install lines; no dated CHANGELOG.md section for it; a sibling not clean at
-# the commit siblings.lock pins; a licence text that differs from sdk-typescript's bytes; and,
-# while ci:local has not passed on the commit, no simulator booted of the one the device suites
-# run on. Then, once it has said what it will do and been answered: `mise run disk:check` and
-# `CI=true mise run ci:local`, unless ci:local passed here on the commit already; the tag, unless
-# it is here already; its push alone to Entire, unless Entire holds it; and the wait, ten minutes
-# at most, until the mirror lists it.
+# the commit siblings.lock pins; a licence text that differs from sdk-typescript's bytes; and, where
+# ci:local has not passed on the commit, no simulator of the name and runtime mise.toml names among
+# those Xcode offers here (release_simulator_refusal, which starts nothing). Then,
+# once it has said what it will do and been answered: `mise run disk:check`, the simulator the
+# device suites run on started where it is not running (release_start_simulator, which stops the
+# release where it cannot start it), and `CI=true mise run ci:local`, unless ci:local passed here
+# on the commit already, the tree held to be as clean after it (release_ci_local); the tag, unless
+# it is here already; its push alone to Entire, unless Entire holds it; and the wait, ten minutes at
+# most, until mirror.yml has mirrored it. The command line, the siblings, the licence and ci:local
+# are every SDK's, in lib/release.sh.
 set -euo pipefail
 
 # shellcheck source=lib/common.sh
@@ -47,34 +56,25 @@ require_cmd cmp "cmp, which comes with the operating system"
 require_cmd sed "sed, which comes with the operating system"
 require_cmd mise "mise: sh .agents/setup installs it"
 
-root="$(cd "$(dirname "$0")/.." && pwd -P)"
-cd "$root"
+cd "$(dirname "$0")/.."
 
-version=""
-yes=0
-check=0
-credentials=0
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --yes) yes=1 ;;
-    --check) check=1 ;;
-    --credentials) credentials=1 ;;
-    --dry-run | --skip-gate)
-      die "\`$1\` is no option of the release any more: CI's green run on the commit is the gate, and --check runs every check and changes nothing." \
-        "mise run release <X.Y.Z> --check"
-      ;;
-    -*) die "\`$1\` is no option of the release." "bash scripts/release.sh --help" ;;
-    *)
-      [ -z "$version" ] || die "The release takes one version, and was given \`$version\` and \`$1\`." "mise run release <X.Y.Z>"
-      version="$1"
-      ;;
-  esac
-  shift
-done
+release_args devices "$@"
+version="$release_version"
+
+# The device suites (`mise run test:device`, which ci:local runs) run on the simulator mise.toml
+# names, at the iOS runtime it names. Once ci:local passed on the commit, nothing the release does
+# needs it, so nothing starts it.
+simulator="$(release_mise_value ios_simulator)"
+runtime="$(release_mise_value ios_runtime)"
+
+# --devices: the simulator alone, which the workspace's release starts before it runs any release,
+# so it has booted by the time ci:local runs on it.
+[ "$release_opt_devices" -eq 0 ] || release_devices release_start_simulator
+
 [ -n "$version" ] || die "The release takes the version it releases." "mise run release <X.Y.Z>, such as: mise run release 0.2.0"
 entire="${RELEASE_ENTIRE_REMOTE:-origin}"
 tag="v$version"
-if [ "$credentials" -eq 1 ]; then
+if [ "$release_opt_credentials" -eq 1 ]; then
   ok "A release of sdk-swift needs no credential beyond Entire's login: the tag is its publish."
   exit 0
 fi
@@ -142,74 +142,15 @@ carries.
 fi
 
 # The siblings the gate reads beside this checkout, each clean at the commit siblings.lock pins, so
-# ci:local runs on what CI tested this commit against.
-if ! siblings="$(sh .agents/siblings at-pins 2>&1)"; then
-  release_refuse "A sibling beside this checkout is not clean at the commit siblings.lock pins, so ci:local
-would not run on what CI tested this commit against:
-$(printf '%s\n' "$siblings" | sed 's/^/  /')
+# ci:local runs on what CI tested this commit against, and the licence the products ship.
+release_siblings_at_pins
+release_licence LICENSE.txt
+release_licence LICENCE.fr.txt
 
-  Fix: do what the lines above say for each (sh .agents/siblings status shows every pin beside its
-  sibling), then run the release again."
-fi
-
-typescript="$(cd .. && pwd -P)/sdk-typescript"
-for text in LICENSE.txt LICENCE.fr.txt; do
-  if [ ! -f "$typescript/$text" ]; then
-    release_refuse "$typescript/$text is missing, so nothing holds $text to the licence the TypeScript
-packages ship.
-
-  Fix: clone sdk-typescript beside this repository, with: entire repo clone /et/mountaya/sdk-typescript,
-  then run the release again."
-  elif ! cmp -s "$text" "$typescript/$text"; then
-    release_refuse "$text differs from sdk-typescript's, and the products ship the TypeScript packages'
-licence byte for byte.
-
-  Fix: copy sdk-typescript's $text over this one, commit it, push main, then run the release again
-  once CI passed."
-  fi
-done
-
-# The device suites (`mise run test:device`, which ci:local runs) run on the simulator mise.toml
-# names, at the iOS runtime it names, so it is booted before ci:local starts, which builds for half
-# an hour first. Once ci:local passed on the commit, nothing the release does needs it.
-if ! release_ran ci-local "$release_head"; then
-  simulator="$(sed -n 's/^ios_simulator = "\([^"]*\)".*$/\1/p' mise.toml | sed -n 1p)"
-  runtime="$(sed -n 's/^ios_runtime = "\([^"]*\)".*$/\1/p' mise.toml | sed -n 1p)"
-  if ! has_cmd xcrun || ! simulators="$(xcrun simctl list devices available 2>/dev/null)"; then
-    release_refuse "xcrun cannot list the iOS simulators here, and ci:local builds for Apple's platforms and
-runs the device suites on the simulator, which Xcode alone runs, on macOS.
-
-  Fix: run the release on a Mac with the Xcode mise.toml names (mise run toolchain:check says
-  whether it is the one selected), then run the release again."
-  else
-    # `    <name> (<udid>) (<state>)`, under the line `-- iOS <runtime> --`.
-    # The first of that name alone, read to the end, so the list is never cut short under pipefail.
-    device="$(printf '%s\n' "$simulators" | awk -v section="-- iOS $runtime --" -v name="$simulator" '
-      /^-- / { line = $0; sub(/[[:space:]]+$/, "", line); inside = (line == section); next }
-      inside && !found {
-        line = $0
-        sub(/^[[:space:]]+/, "", line)
-        if (index(line, name " (") != 1) next
-        rest = substr(line, length(name) + 3)
-        state = "shutdown"
-        if (index(rest, "(Booted)") > 0) state = "booted"
-        print substr(rest, 1, index(rest, ")") - 1) " " state
-        found = 1
-      }
-    ')"
-    if [ -z "$device" ]; then
-      release_refuse "No $simulator on iOS $runtime is among the simulators Xcode offers here, and ci:local runs
-the device suites on it (mise run test:device).
-
-  Fix: install iOS $runtime (Xcode, Settings, Components) and add an $simulator on it (Xcode,
-  Window, Devices and Simulators), then run the release again."
-    elif [ "${device#* }" != booted ]; then
-      release_refuse "The simulator ci:local runs the device suites on, $simulator on iOS $runtime, is not booted.
-
-  Fix: boot it (xcrun simctl boot ${device%% *}), then run the release again."
-    fi
-  fi
-fi
+# The simulator ci:local runs the device suites on, asked of xcrun without starting it, where ci:local
+# has not passed on the commit: one Xcode does not offer here stops the release before it asks or
+# runs anything. It is started once answered (release_start_simulator).
+release_ran ci-local "$release_head" || release_simulator_refusal
 
 release_refused "sdk-swift $version"
 
@@ -225,8 +166,9 @@ echo "${PF_BOLD}The release of sdk-swift $version:${PF_RESET}"
 if [ "$ran" -eq 1 ]; then
   echo "  1. ci:local passed here on $short already: not run again."
 else
-  echo "  1. mise run disk:check, then CI=true mise run ci:local on $short: the part of the gate CI cannot"
-  echo "     run, Xcode's builds, the simulator's suites and the app's size."
+  echo "  1. mise run disk:check, the iOS simulator $simulator (iOS $runtime) started where it is not"
+  echo "     running, then CI=true mise run ci:local on $short: the part of the gate CI cannot run,"
+  echo "     Xcode's builds, the simulator's suites and the app's size."
 fi
 if [ -n "$here_tag" ]; then
   echo "  2. $tag is tagged here already, on $short: kept."
@@ -241,31 +183,16 @@ fi
 echo "  4. A wait until the mirror, $RELEASE_MIRROR, lists it: mirror.yml pushes it there and makes its"
 echo "     GitHub Release, and SwiftPM resolves the release from there."
 echo ""
-if [ "$check" -eq 1 ]; then
+if [ "$release_opt_check" -eq 1 ]; then
   ok "Every check passed: nothing was run, tagged or pushed."
   exit 0
 fi
-release_confirm "sdk-swift $version" "$yes"
+release_confirm "sdk-swift $version" "$release_opt_yes"
 
 release_lock
-if [ "$ran" -eq 1 ]; then
-  ok "ci:local passed here on $short already: not run again."
-else
-  info "The part of the gate CI cannot run: mise run disk:check, then CI=true mise run ci:local."
-  # The disk check passes under CI without looking, so it runs on its own first.
-  mise run disk:check || die "The disk check stopped the release before ci:local: nothing was tagged or pushed." \
-    "Free what it names, then run the release again."
-  CI=true mise run ci:local || die "ci:local failed on $short, so CI's pass is not the whole gate's: nothing was tagged or pushed." \
-    "Fix what it reported in a commit of its own, push main, then run the release again once CI passed on it."
-  # What passed is the commit as it stands, so a gate that changed the tree passed on something
-  # else.
-  left="$(git status --porcelain --untracked-files=normal)"
-  [ -z "$left" ] || die "ci:local passed and left changes in the tree, so what passed is not the commit alone: nothing was tagged or pushed.
-$(printf '%s\n' "$left" | sed 's/^/  /')" \
-    "Read what changed (git status): commit what belongs in a commit of its own and push main, or set the rest aside, then run the release again."
-  release_record ci-local "$release_head"
-  ok "ci:local passed on $short."
-fi
+# The part of the gate CI cannot run; the simulator is started before ci:local, which builds for
+# half an hour before its device suites run on it, and one that cannot start stops the release here.
+release_ci_local release_start_simulator
 
 notes="$(mktemp)"
 release_notes CHANGELOG.md "$version" >"$notes"

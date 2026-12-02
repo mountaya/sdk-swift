@@ -24,8 +24,7 @@ require_cmd awk "awk, which comes with the operating system"
 require_cmd cmp "cmp, which comes with the operating system"
 require_cmd sed "sed, which comes with the operating system"
 
-root="$(cd "$(dirname "$0")/.." && pwd -P)"
-cd "$root"
+cd "$(dirname "$0")/.."
 
 version="${1:-}"
 [ "$#" -le 1 ] || die "The version takes one argument, and was given $#." "mise run version <X.Y.Z>, such as: mise run version 0.2.0"
@@ -37,13 +36,8 @@ identification="Sources/MountayaClient/Sending/Rules/ClientIdentification.swift"
 # The README's install lines begin so, each followed by the version and its closing quote.
 install='.package(url: "https://github.com/mountaya/sdk-swift", from: "'
 
-[ -f CHANGELOG.md ] || die "CHANGELOG.md is missing, so the release would say nothing of what it carries." \
-  "Write CHANGELOG.md with an \`## [Unreleased]\` section holding the notes, then run this again."
-if ! release_dated CHANGELOG.md "$version" \
-  && [ -z "$(awk '/^## \[Unreleased\]/ { inside = 1; next } inside && /^## \[/ { exit } inside && NF { print; exit }' CHANGELOG.md)" ]; then
-  die "CHANGELOG.md has no section for $version and nothing under \`## [Unreleased]\`, so the release would say nothing of what it carries." \
-    "Write what $version carries under \`## [Unreleased]\`, then run this again."
-fi
+release_notes_ready CHANGELOG.md "$version"
+
 # The newest version CHANGELOG.md dates, whose section heads the released ones: notes dated under
 # an older version would stand above it, out of order, and every request would name a version
 # older than one already released.
@@ -62,25 +56,8 @@ lines="$(grep -cF "$install" README.md 2>/dev/null || true)"
   || die "README.md holds no install line, \`$install<X.Y.Z>\")\`, to name $version in." \
     "Where the install lines changed shape, change the pattern in scripts/version.sh and scripts/release.sh with them."
 
-changed=""
-# write <file> <new text's file>: the file takes the new text where it differs, its mode kept, and
-# is listed as changed; it is left untouched where it does not.
-write() {
-  if cmp -s "$2" "$1"; then
-    rm -f "$2"
-    return 0
-  fi
-  cat "$2" >"$1"
-  rm -f "$2"
-  changed="$changed $1"
-}
-
-next="$(mktemp)"
-sed -E "s/^([[:space:]]*static let version = \")[^\"]*(\"[[:space:]]*)$/\1$version\2/" "$identification" >"$next"
-write "$identification" "$next"
-
-next="$(mktemp)"
-awk -v prefix="$install" -v version="$version" '
+release_rewrite "$identification" sed -E "s/^([[:space:]]*static let version = \")[^\"]*(\"[[:space:]]*)$/\1$version\2/" "$identification"
+release_rewrite README.md awk -v prefix="$install" -v version="$version" '
   {
     at = index($0, prefix)
     if (at == 0) { print; next }
@@ -88,16 +65,12 @@ awk -v prefix="$install" -v version="$version" '
     rest = substr($0, at + length(prefix))
     print head version substr(rest, index(rest, "\""))
   }
-' README.md >"$next"
-write README.md "$next"
+' README.md
+release_rewrite CHANGELOG.md release_date_unreleased CHANGELOG.md "$version"
 
-next="$(mktemp)"
-release_date_unreleased CHANGELOG.md "$version" >"$next"
-write CHANGELOG.md "$next"
-
-if [ -z "$changed" ]; then
+if [ -z "$release_written" ]; then
   ok "sdk-swift is $version already, in ClientIdentification.version, the README's install lines and CHANGELOG.md: nothing changed."
 else
-  ok "sdk-swift is $version in ClientIdentification.version, the README's install lines and CHANGELOG.md, written to:$changed."
+  ok "sdk-swift is $version in ClientIdentification.version, the README's install lines and CHANGELOG.md, written to:$release_written."
 fi
 echo "Commit it as \"version: Release v$version\", push main, then, once CI passed: mise run release $version"

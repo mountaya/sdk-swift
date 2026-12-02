@@ -7,42 +7,33 @@
 #
 # A first gate writes about 25 GB under `.build`, with the Linux images and the simulator's data on
 # top, so it asks for 35 GB free where `.build/platforms` does not exist yet. A later gate rewrites
-# what it built in place and asks for 15 GB. MOUNTAYA_MIN_FREE_GB, when set, asks for that many
-# instead. Under CI the runner is sized for the gate, and the check passes saying so. Short of room,
-# it names what frees some: `mise run clean`, inside the repository, and `mise run clean:toolchains`,
-# the Linux images of a Swift no checkout pins any more, which is the person's to run.
+# what it built in place and asks for 15 GB. The disk is the one the repository's root is on;
+# MOUNTAYA_MIN_FREE_GB, when set, asks for that many instead, and under CI the runner is sized for
+# the gate, so the check passes saying so (check_disk, in lib/upkeep.sh). Short of room, it names
+# what frees some: `mise run clean`, inside the repository, and `mise run clean:toolchains`, the
+# Linux images of a Swift no checkout pins any more, which is the person's to run; and the caches
+# outside it that are safe to delete, each with what deleting it costs: SwiftPM's, which the next
+# build fills again from the network, and Xcode's DerivedData, which no task of the gate builds in
+# (each xcodebuild run keeps its own under `.build`).
 set -euo pipefail
 
 # shellcheck source=lib/common.sh
 . "$(dirname "$0")/lib/common.sh"
+# shellcheck source=lib/upkeep.sh
+. "$(dirname "$0")/lib/upkeep.sh"
 answer_help "$@"
 
-if [ -n "${CI:-}" ]; then
-  ok "CI: the runner is sized for the gate, so the free space is not checked"
-  exit 0
+# What `.build` holds now, which the step that deletes it names. Measured only where it exists, and
+# not under CI, which checks nothing.
+built_kb=0
+if [ -z "${CI:-}" ] && [ -d "$upkeep_root/.build" ]; then
+  built_kb="$(du -sk "$upkeep_root/.build" | awk '{ print $1 }' || true)"
 fi
 
-if [ -n "${MOUNTAYA_MIN_FREE_GB:-}" ]; then
-  need="$MOUNTAYA_MIN_FREE_GB"
-elif [ -d .build/platforms ]; then
-  need=15
-else
-  need=35
-fi
-
-free_gb="$(df -Pk . | awk 'NR == 2 { printf "%d", $4 / 1048576 }')"
-# Measured only where `.build` exists: in a fresh clone `du` fails, and under `set -e` and
-# `pipefail` that failure ended the script with no word said, before a first gate could start.
-built_gb=0
-if [ -d .build ]; then
-  built_gb="$(du -sk .build | awk '{ printf "%.1f", $1 / 1048576 }')"
-fi
-
-if [ "$free_gb" -lt "$need" ]; then
-  die "The disk this repository builds on has ${free_gb} GB free, and the gate asks for ${need} GB." \
-    "mise run clean -- --dry-run          # what the builds left behind and no longer use" \
-    "mise run clean -- --all              # every build directory (${built_gb:-0} GB now), rebuilt by the next gate" \
-    "mise run clean:toolchains            # yours to run: the Linux images of a Swift no checkout pins; -- --yes deletes them" \
-    "MOUNTAYA_MIN_FREE_GB=<n> mise run ci # ask for less, knowing a full disk stops the build part-way"
-fi
-ok "${free_gb} GB free on the disk this repository builds on; the gate asks for ${need} GB"
+check_disk 35 15 .build/platforms \
+  "mise run clean -- --dry-run          # what the builds left behind and no longer use" \
+  "mise run clean -- --all              # every build directory, .build ($(human "${built_kb:-0}") now): the next gate, the release's ci:local among them, builds it all again" \
+  "mise run clean:toolchains            # yours to run: the Linux images of a Swift no checkout pins; -- --yes deletes them" \
+  "Safe to delete too, since the release fills each again by itself or never reads it:" \
+  "  ~/Library/Caches/org.swift.swiftpm  # SwiftPM's caches: the next build clones the pinned packages and downloads MapLibre's binary again" \
+  "  ~/Library/Developer/Xcode/DerivedData # Xcode's own builds: the gate builds under .build, so the release loses nothing; Xcode builds again a project you open"

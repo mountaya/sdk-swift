@@ -9,7 +9,7 @@
 # work, the comment beside the pin names what stops it. `swift_floor` and `min_version` are
 # floors, not pins. A package dependency in Package.swift follows the same rule.
 
-min_version = "2026.9.15"
+min_version = "2026.12.0"
 
 [vars]
 # The toolchain every gate runs on.
@@ -27,6 +27,8 @@ ios_runtime = "27.0"
 swift = { version = "{{vars.swift}}", os = ["linux"] }
 # Reads CI's runs and runs its gate on local changes (`depot ci run --workflow .depot/workflows/ci.yml`).
 depot = "2.103.29"
+# Reads depot's answers and the simulators xcrun lists, for the release (scripts/lib/release.sh).
+jq = "1.8.2"
 # Fetches, in CI, the git bundles of the siblings siblings.lock pins (`sh .agents/siblings checkout`).
 oras = "1.4.0"
 
@@ -51,8 +53,12 @@ run = "bash scripts/clean.sh {{vars.swift}} {{vars.swift_floor}}"
 description = "List the Linux images of a Swift no Mountaya checkout pins; -- --yes deletes them. Yours to run, never the gate's"
 run = "bash scripts/clean-toolchains.sh"
 
+# Short of room, it names what frees some and what each costs: the repository's builds, `.build`,
+# and SwiftPM's caches, which the next gate, and so the release, fills again by itself, at the price
+# of a full build and the packages' download; and Xcode's DerivedData, which the release never
+# builds in, since every xcodebuild run of the gate keeps its own under `.build`.
 [tasks."disk:check"]
-description = "Refuse to start the gate where the disk it builds on lacks room for it"
+description = "Refuse to start the gate where the disk it builds on lacks room for it, naming the caches the release fills again by itself"
 run = "bash scripts/check-disk.sh"
 
 [tasks.build]
@@ -73,11 +79,11 @@ run = "swift test --disable-xctest --package-path Examples/Trail/Session --scrat
 
 [tasks."test:linux"]
 description = "Run every suite in the Linux container at the pinned toolchain"
-run = "bash scripts/test-linux.sh {{vars.swift}}"
+run = "bash scripts/run-linux-tests.sh {{vars.swift}}"
 
 [tasks."test:linux:floor"]
 description = "Run every suite in the Linux container at the floor"
-run = "bash scripts/test-linux.sh {{vars.swift_floor}}"
+run = "bash scripts/run-linux-tests.sh {{vars.swift_floor}}"
 
 [tasks."build:platforms"]
 description = "Build the shipped targets for iOS, tvOS, watchOS, visionOS and Mac Catalyst"
@@ -219,7 +225,7 @@ run = "bash scripts/release.sh"
 # mise and xcrun, so it needs no network, no Xcode and no registry. `ci:linux` runs it, so CI does.
 [tasks."test:release"]
 description = "The release's fixture test: scripts/version.sh and scripts/release.sh against fakes, with no network, on macOS and Linux"
-run = "bash scripts/test-release.sh"
+run = "bash scripts/release.test.sh"
 
 # The part of the gate CI never runs, which needs this Mac and the pinned Xcode, and which a
 # release runs before it tags, once per commit. It runs its tasks in order and stops at the first
@@ -265,9 +271,9 @@ env = { MOUNTAYA_CONFORMANCE_REPORT = "check" }
 run = [
   "bash scripts/check-disk.sh",
   { task = "test:release" },
-  "bash scripts/lint-linux.sh {{vars.swift}}",
-  "bash scripts/test-linux.sh {{vars.swift}}",
-  "bash scripts/test-linux.sh {{vars.swift_floor}}",
+  "bash scripts/run-linux-lints.sh {{vars.swift}}",
+  "bash scripts/run-linux-tests.sh {{vars.swift}}",
+  "bash scripts/run-linux-tests.sh {{vars.swift_floor}}",
 ]
 
 [tasks."ci:coverage"]

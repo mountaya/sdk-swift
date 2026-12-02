@@ -5,10 +5,11 @@
 # git repository of its own, beside an `ai` and a `schemas` at the commits its siblings.lock pins
 # and an `sdk-typescript` holding the licence texts; a bare repository as Entire, whose hooks log
 # what it is pushed and feed a bare repository as the mirror, as mirror.yml does; and, first on
-# PATH, a depot that lists one CI run of the status a file holds, a mise that logs each task it is
-# asked to run, in order, and an xcrun that lists the simulators a file holds.
+# PATH, a depot that lists CI's run of the status a file holds and a run of mirror.yml for each tag
+# Entire holds, a mise that logs each task it is asked to run, in order, and an xcrun that lists
+# the simulators a file holds and boots one.
 #
-#   bash scripts/test-release.sh
+#   bash scripts/release.test.sh
 #
 # It runs on macOS and on Linux, where CI runs it (`mise run test:release`, in `ci:linux`), and
 # touches no git of this repository: it copies the files, and commits and pushes in the copy.
@@ -60,15 +61,44 @@ holds() {
   return 1
 }
 
-# depot, as release_ci asks it: CI's run, the push of main, of the status $FAKES/ci holds (finished
-# where it holds none), whichever commit is asked, listed after a tag's push that failed, which
-# release_ci must pass over; `none` lists no run.
-cat >"$FAKES/bin/depot" <<FAKE
+# depot, as release_ci and release_wait_mirror ask it: run_1 is the push of main, whichever commit
+# is asked, its ci.yml of the status $FAKES/ci holds (finished where it holds none) and its
+# mirror.yml finished. Each tag Entire holds on the commit asked has a run of its own, run_t<n>,
+# whose mirror.yml is running while $FAKES/mirror-held exists, and finished otherwise; while
+# $FAKES/tie exists, a run its concurrency group cancelled, started in the same second, comes
+# first. An older tag's run that failed, and `depot ci run` on uncommitted work, are no CI's run,
+# and the release passes over them; `none` lists no run. Newest first, as depot lists them.
+cat >"$FAKES/bin/depot" <<'FAKE'
 #!/bin/sh
-printf '%s\n' "\$*" >>"$DEPOT_LOG"
-status=\$(cat "$FAKES/ci" 2>/dev/null || echo finished)
-[ "\$status" = none ] && { echo '[]'; exit 0; }
-printf '[{"run_id": "run_tag", "status": "failed", "trigger": "push", "ref": "refs/tags/v0.0.1"}, {"run_id": "run_1", "status": "%s", "trigger": "push", "ref": "refs/heads/main"}]\n' "\$status"
+printf '%s\n' "$*" >>"$TEST_DEPOT_LOG"
+status=$(cat "$TEST_FAKES/ci" 2>/dev/null || echo finished)
+mirror=finished
+[ ! -e "$TEST_FAKES/mirror-held" ] || mirror=running
+case "$1 $2" in
+  "ci status")
+    case "$3" in
+      run_1) ci=$status mirrored=finished ;;
+      run_tc) ci="" mirrored=cancelled ;;
+      run_t*) ci="" mirrored=$mirror ;;
+      *) ci=finished mirrored=finished ;;
+    esac
+    printf '{"run_id": "%s", "workflows": [' "$3"
+    [ -z "$ci" ] || printf '{"status": "%s", "workflow_path": "ci.yml", "jobs": [{"status": "%s", "attempts": [{"attempt_id": "att_ci"}]}]}, ' "$ci" "$ci"
+    printf '{"status": "%s", "workflow_path": "mirror.yml", "jobs": [{"status": "%s", "attempts": [{"attempt_id": "att_mirror"}]}]}]}\n' "$mirrored" "$mirrored"
+    exit 0
+    ;;
+esac
+[ "$status" = none ] && { echo '[]'; exit 0; }
+sha=""
+while [ "$#" -gt 0 ]; do [ "$1" = --sha ] && sha=$2; shift; done
+printf '['
+n=0
+for tag in $(git --git-dir="$TEST_WS/entire.git" tag --points-at "$sha" 2>/dev/null); do
+  [ ! -e "$TEST_FAKES/tie" ] || printf '{"run_id": "run_tc", "status": "cancelled", "trigger": "push", "ref": "refs/tags/%s", "created_at": "2026-11-04T00:00:%02dZ"}, ' "$tag" "$((40 - n))"
+  printf '{"run_id": "run_t%s", "status": "%s", "trigger": "push", "ref": "refs/tags/%s", "created_at": "2026-11-04T00:00:%02dZ"}, ' "$n" "$mirror" "$tag" "$((40 - n))"
+  n=$((n + 1))
+done
+printf '{"run_id": "run_1", "status": "%s", "trigger": "push", "ref": "refs/heads/main", "created_at": "2026-11-04T00:00:10Z"}, {"run_id": "run_api", "status": "finished", "trigger": "api", "ref": "refs/heads/main", "created_at": "2026-11-04T00:00:05Z"}, {"run_id": "run_tag", "status": "failed", "trigger": "push", "ref": "refs/tags/v0.0.1", "created_at": "2026-11-04T00:00:01Z"}]\n' "$status"
 FAKE
 # mise, as the release runs it: each `mise run <task>` logged in order, with CI and the tags the
 # clone holds as it starts. The task fails where $FAKES/fail-<task> exists, and leaves a file in the
@@ -82,15 +112,28 @@ printf 'mise run %s CI=%s tags=%s\n' "\$2" "\${CI:-}" "\$(git tag --list | tr '\
 [ ! -e "$FAKES/dirty-\$name" ] || : >"left-by-\$name"
 exit 0
 FAKE
-# xcrun, as the release asks it: the simulators $FAKES/simulators lists, and a failure where it is
-# missing, as on a machine without Xcode.
-cat >"$FAKES/bin/xcrun" <<FAKE
+# xcrun, as release_start_simulator asks it: the simulators $FAKES/simulators lists, as JSON, and a
+# failure where it is missing, as on a machine without Xcode; `simctl bootstatus <udid> -b` logs the
+# boot and marks that one booted, unless $FAKES/boot-fails exists.
+cat >"$FAKES/bin/xcrun" <<'FAKE'
 #!/bin/sh
-[ "\$1 \$2 \$3" = "simctl list devices" ] || { echo "the fake xcrun lists simulators alone, and was asked: \$*" >&2; exit 2; }
-[ -f "$FAKES/simulators" ] || { echo 'xcrun: error: unable to find utility "simctl"' >&2; exit 72; }
-cat "$FAKES/simulators"
+[ -f "$TEST_FAKES/simulators" ] || { echo 'xcrun: error: unable to find utility "simctl"' >&2; exit 72; }
+case "$*" in
+  "simctl list devices available --json") cat "$TEST_FAKES/simulators" ;;
+  "simctl bootstatus "*" -b")
+    printf 'simulator boots %s\n' "$3" >>"$TEST_EVENTS"
+    [ ! -e "$TEST_FAKES/boot-fails" ] || { echo "Unable to boot device: the runtime is missing" >&2; exit 149; }
+    sed "/\"udid\": \"$3\"/s/\"state\": \"[A-Za-z]*\"/\"state\": \"Booted\"/" "$TEST_FAKES/simulators" >"$TEST_FAKES/simulators.next"
+    mv "$TEST_FAKES/simulators.next" "$TEST_FAKES/simulators"
+    ;;
+  *)
+    echo "the fake xcrun lists and boots simulators alone, and was asked: $*" >&2
+    exit 2
+    ;;
+esac
 FAKE
 chmod +x "$FAKES/bin/depot" "$FAKES/bin/mise" "$FAKES/bin/xcrun"
+export TEST_WS="$WS" TEST_FAKES="$FAKES" TEST_EVENTS="$EVENTS" TEST_DEPOT_LOG="$DEPOT_LOG"
 
 # Entire, whose pushes are logged and refused where $FAKES/entire-refuses exists, and the mirror as
 # mirror.yml keeps it: every tag and `main` Entire receives reach it, unless the mirror is held.
@@ -193,18 +236,28 @@ run_release() {
 # sums: the files `mise run version` writes, as they stand.
 sums() { (cd "$REL" && cksum "$identification" README.md CHANGELOG.md); }
 # simulators <state>: what xcrun lists, the simulator the device suites run on in <state>, or not
-# at all where <state> is empty, beside a namesake and a runtime that are not its own, both booted.
+# at all where <state> is empty, beside a namesake on another runtime and another device on its
+# own, both booted, which are not the one mise.toml names.
 simulators() {
   {
-    echo '== Devices =='
-    echo '-- iOS 1.0 --'
-    echo "    $SIMULATOR (OTHER-RUNTIME) (Booted) "
-    echo "-- iOS $RUNTIME --"
-    echo "    $SIMULATOR Max (OTHER-DEVICE) (Booted) "
-    [ -z "$1" ] || echo "    $SIMULATOR (TEST-DEVICE) ($1) "
-    echo "-- watchOS $RUNTIME --"
+    echo '{"devices": {'
+    echo '  "com.apple.CoreSimulator.SimRuntime.iOS-1-0": ['
+    echo "    {\"name\": \"$SIMULATOR\", \"udid\": \"OTHER-RUNTIME\", \"state\": \"Booted\"}"
+    echo '  ],'
+    echo "  \"com.apple.CoreSimulator.SimRuntime.iOS-$(printf '%s' "$RUNTIME" | tr . -)\": ["
+    if [ -n "$1" ]; then
+      echo "    {\"name\": \"$SIMULATOR Max\", \"udid\": \"OTHER-DEVICE\", \"state\": \"Booted\"},"
+      echo "    {\"name\": \"$SIMULATOR\", \"udid\": \"TEST-DEVICE\", \"state\": \"$1\"}"
+    else
+      echo "    {\"name\": \"$SIMULATOR Max\", \"udid\": \"OTHER-DEVICE\", \"state\": \"Booted\"}"
+    fi
+    echo '  ],'
+    echo "  \"com.apple.CoreSimulator.SimRuntime.watchOS-$(printf '%s' "$RUNTIME" | tr . -)\": []"
+    echo '}}'
   } >"$FAKES/simulators"
 }
+# booted: whether xcrun lists the simulator the device suites run on as booted.
+booted() { grep -q '"udid": "TEST-DEVICE", "state": "Booted"' "$FAKES/simulators" 2>/dev/null; }
 # events: what happened since the log was last emptied, one line each, joined by |.
 events() { tr '\n' '|' <"$EVENTS"; }
 
@@ -258,7 +311,7 @@ report 'a version the files do not state is refused for each of them at once, wi
 
 printf 'failed\n' >"$FAKES/ci"
 run_release "$V" --check
-report 'a commit CI failed on is refused, naming the run to read' "$([ "$rc" -eq 1 ] && holds "$out" 'CI failed on' && holds "$out" 'depot ci logs run_1' && echo yes || echo no)" "exit $rc: $out"
+report 'a commit CI failed on is refused, naming the run and the attempt to read' "$([ "$rc" -eq 1 ] && holds "$out" 'CI failed on' && holds "$out" 'ci.yml in run run_1' && holds "$out" 'depot ci logs att_ci' && echo yes || echo no)" "exit $rc: $out"
 printf 'none\n' >"$FAKES/ci"
 run_release "$V" --check
 report 'and a commit CI never ran on' "$([ "$rc" -eq 1 ] && holds "$out" 'CI never ran on' && echo yes || echo no)" "exit $rc: $out"
@@ -285,27 +338,51 @@ run_release "$V" --check
 report "a licence text other than sdk-typescript's is refused" "$([ "$rc" -eq 1 ] && holds "$out" "LICENSE.txt differs from sdk-typescript's" && echo yes || echo no)" "exit $rc: $out"
 cp "$root/LICENSE.txt" "$WS/sdk-typescript/LICENSE.txt"
 
+echo
+echo "scripts/release.sh: starts the simulator ci:local runs on, never asks the person to"
+# The simulator the device suites run on is shut down from here on, unless a case boots it.
 simulators Shutdown
+: >"$EVENTS"
 run_release "$V" --check
-report 'while ci:local has not passed, the simulator the device suites run on not booted is refused, with the command that boots it' "$([ "$rc" -eq 1 ] && holds "$out" "The simulator ci:local runs the device suites on, $SIMULATOR on iOS $RUNTIME, is not booted" && holds "$out" 'xcrun simctl boot TEST-DEVICE' && echo yes || echo no)" "exit $rc: $out"
-simulators ""
-run_release "$V" --check
-report 'and none of its name at its runtime, a namesake or another runtime booted' "$([ "$rc" -eq 1 ] && holds "$out" "No $SIMULATOR on iOS $RUNTIME is among the simulators" && echo yes || echo no)" "exit $rc: $out"
-rm -f "$FAKES/simulators"
-run_release "$V" --check
-report 'and an xcrun that cannot list the simulators' "$([ "$rc" -eq 1 ] && holds "$out" 'xcrun cannot list the iOS simulators here' && echo yes || echo no)" "exit $rc: $out"
-simulators Booted
+report '--check with the simulator shut down passes, says the release starts it, and starts nothing' "$([ "$rc" -eq 0 ] && holds "$out" 'Every check passed' && holds "$out" "the iOS simulator $SIMULATOR (iOS $RUNTIME) started where it is not" && [ ! -s "$EVENTS" ] && ! booted && echo yes || echo no)" "exit $rc: $out $(events)"
 
 : >"$EVENTS"
 run_release "$V"
-report 'without a terminal or --yes the release asks, and stops before it runs anything' "$([ "$rc" -eq 1 ] && holds "$out" 'nothing can answer here' && [ -z "$(R tag --list "v$V")" ] && [ ! -s "$EVENTS" ] && echo yes || echo no)" "exit $rc: $out $(events)"
+report 'without a terminal or --yes the release asks, and stops before it runs or starts anything' "$([ "$rc" -eq 1 ] && holds "$out" 'nothing can answer here' && [ -z "$(R tag --list "v$V")" ] && [ ! -s "$EVENTS" ] && ! booted && echo yes || echo no)" "exit $rc: $out $(events)"
+
+simulators ""
+: >"$EVENTS"
+run_release "$V" --check
+report 'none of its name at its runtime, a namesake or another runtime booted, is refused by --check, saying what to install, and nothing runs' "$([ "$rc" -eq 1 ] && holds "$out" "The iOS simulator $SIMULATOR (iOS $RUNTIME) is not among those Xcode offers here" && holds "$out" "install iOS $RUNTIME and add an $SIMULATOR on it" && [ ! -s "$EVENTS" ] && echo yes || echo no)" "exit $rc: $out $(events)"
+run_release "$V" --yes
+report 'and stops the release before it asks or runs anything' "$([ "$rc" -eq 1 ] && holds "$out" "The iOS simulator $SIMULATOR (iOS $RUNTIME) is not among those Xcode offers here" && [ ! -s "$EVENTS" ] && [ -z "$(R tag --list "v$V")" ] && [ ! -e "$REL/.git/mountaya/release/ci-local-$HEAD" ] && echo yes || echo no)" "exit $rc: $out $(events)"
+report 'and leaves no lock behind' "$([ ! -e "$REL/.git/mountaya/release.lock" ] && echo yes || echo no)"
+rm -f "$FAKES/simulators"
+: >"$EVENTS"
+run_release "$V" --yes
+report 'and so does an xcrun that cannot list the simulators' "$([ "$rc" -eq 1 ] && holds "$out" 'xcrun cannot list the iOS simulators' && [ ! -s "$EVENTS" ] && echo yes || echo no)" "exit $rc: $out $(events)"
+simulators Shutdown
+touch "$FAKES/boot-fails"
+: >"$EVENTS"
+run_release "$V" --yes
+report 'and a simulator that does not boot, with the command that boots it by hand' "$([ "$rc" -eq 1 ] && holds "$out" "The iOS simulator $SIMULATOR did not boot" && holds "$out" 'xcrun simctl boot TEST-DEVICE' && [ "$(events)" = "mise run disk:check CI= tags=v$CURRENT|simulator boots TEST-DEVICE|" ] && [ -z "$(R tag --list "v$V")" ] && echo yes || echo no)" "exit $rc: $out $(events)"
+rm -f "$FAKES/boot-fails"
+
+asked="$(wc -l <"$DEPOT_LOG" | tr -d ' ')"
+: >"$EVENTS"
+run_release "$V" --devices
+report '--devices alone starts the simulator ci:local runs on, and asks, runs, tags and pushes nothing else' "$([ "$rc" -eq 0 ] && [ "$(events)" = 'simulator boots TEST-DEVICE|' ] && booted && holds "$out" "The iOS simulator $SIMULATOR is running" && [ "$(wc -l <"$DEPOT_LOG" | tr -d ' ')" = "$asked" ] && [ -z "$(R tag --list "v$V")" ] && echo yes || echo no)" "exit $rc: $out $(events)"
+: >"$EVENTS"
+run_release "$V" --devices
+report 'and run again with it running, it starts nothing' "$([ "$rc" -eq 0 ] && [ ! -s "$EVENTS" ] && holds "$out" 'Every device ci:local runs on is running' && echo yes || echo no)" "exit $rc: $out $(events)"
+simulators Shutdown
 
 main="$(git -C "$WS/entire.git" rev-parse main)"
 commits="$(R rev-list --count HEAD)"
 : >"$EVENTS"
 run_release "$V" --yes
-expected="mise run disk:check CI= tags=v$CURRENT|mise run ci:local CI=true tags=v$CURRENT|entire receives refs/tags/v$V|mirror receives refs/tags/v$V|"
-report 'a release runs disk:check and ci:local (under CI), tags, pushes the tag to Entire, and the mirror lists it, in that order' "$([ "$rc" -eq 0 ] && [ "$(events)" = "$expected" ] && holds "$out" 'The mirror lists' && echo yes || echo no)" "exit $rc: $out
+expected="mise run disk:check CI= tags=v$CURRENT|simulator boots TEST-DEVICE|mise run ci:local CI=true tags=v$CURRENT|entire receives refs/tags/v$V|mirror receives refs/tags/v$V|"
+report 'a release runs disk:check, starts the simulator that is not running, runs ci:local (under CI), tags, pushes the tag to Entire, and mirror.yml mirrors it, in that order' "$([ "$rc" -eq 0 ] && [ "$(events)" = "$expected" ] && holds "$out" "The mirror holds v$V, and mirror.yml made its GitHub Release" && echo yes || echo no)" "exit $rc: $out
 seen:     $(events)
 expected: $expected"
 report 'its last line names what was released and where SwiftPM resolves it from' "$(printf '%s\n' "$out" | tail -n 1 | grep -qF "Released sdk-swift $V: SwiftPM resolves it from the mirror, .package(url: \"$WS/mirror.git\", from: \"$V\")" && echo yes || echo no)" "$(printf '%s\n' "$out" | tail -n 1)"
@@ -315,8 +392,14 @@ report "it makes no commit and pushes no main" "$([ "$(R rev-parse HEAD)" = "$HE
 report 'and leaves no lock behind' "$([ ! -e "$REL/.git/mountaya/release.lock" ] && echo yes || echo no)"
 
 : >"$EVENTS"
+touch "$FAKES/tie"
 run_release "$V" --yes
-report 'run again once released, it runs nothing, tags nothing and pushes nothing, and finds the mirror listing it' "$([ "$rc" -eq 0 ] && [ ! -s "$EVENTS" ] && holds "$out" "ci:local passed here on ${HEAD:0:12} already: not run again" && holds "$out" "v$V is tagged here already" && holds "$out" "origin holds v$V already" && holds "$out" 'The mirror lists' && echo yes || echo no)" "exit $rc: $out $(events)"
+rm -f "$FAKES/tie"
+report 'run again once released, it runs nothing, tags nothing and pushes nothing, and finds the mirror holding it, a run cancelled in the same second notwithstanding' "$([ "$rc" -eq 0 ] && [ ! -s "$EVENTS" ] && holds "$out" "ci:local passed here on ${HEAD:0:12} already: not run again" && holds "$out" "v$V is tagged here already" && holds "$out" "origin holds v$V already" && holds "$out" "The mirror holds v$V" && echo yes || echo no)" "exit $rc: $out $(events)"
+simulators Shutdown
+: >"$EVENTS"
+run_release "$V" --devices
+report '--devices once ci:local passed on the commit starts nothing, since the release runs it no more' "$([ "$rc" -eq 0 ] && [ ! -s "$EVENTS" ] && ! booted && holds "$out" "ci:local passed here on ${HEAD:0:12} already" && echo yes || echo no)" "exit $rc: $out $(events)"
 
 note "- What the second test release carries."
 run_version "$V2"
@@ -329,6 +412,7 @@ tags="$(printf 'v%s\nv%s\n' "$CURRENT" "$V" | LC_ALL=C sort | tr '\n' ' ' | sed 
 ran="mise run disk:check CI= tags=$tags|mise run ci:local CI=true tags=$tags|"
 refused="${ran}entire refuses refs/tags/v$V2|"
 
+simulators Booted
 touch "$FAKES/fail-ci-local"
 : >"$EVENTS"
 run_release "$V2" --yes
@@ -351,14 +435,14 @@ simulators Shutdown
 touch "$FAKES/mirror-held"
 : >"$EVENTS"
 run_release "$V2" --yes
-report 'run again, with no simulator booted, it skips ci:local and the device check, keeps the tag and pushes it alone' "$([ "$rc" -eq 1 ] && holds "$out" "ci:local passed here on ${HEAD:0:12} already: not run again" && holds "$out" "v$V2 is tagged here already" && [ "$(events)" = "entire receives refs/tags/v$V2|" ] && [ "$(git -C "$WS/entire.git" rev-parse "refs/tags/v$V2")" = "$(R rev-parse "refs/tags/v$V2")" ] && echo yes || echo no)" "exit $rc: $out $(events)"
-report 'and a mirror that never lists it stops the release, the tag on Entire' "$(holds "$out" "does not list v$V2" && [ -z "$(git -C "$WS/mirror.git" tag --list "v$V2")" ] && echo yes || echo no)" "$out"
+report 'run again, with no simulator booted, it skips ci:local and starts no simulator, keeps the tag and pushes it alone' "$([ "$rc" -eq 1 ] && holds "$out" "ci:local passed here on ${HEAD:0:12} already: not run again" && holds "$out" "v$V2 is tagged here already" && [ "$(events)" = "entire receives refs/tags/v$V2|" ] && ! booted && [ "$(git -C "$WS/entire.git" rev-parse "refs/tags/v$V2")" = "$(R rev-parse "refs/tags/v$V2")" ] && echo yes || echo no)" "exit $rc: $out $(events)"
+report 'and a mirror.yml that has not mirrored it in time stops the release, the tag on Entire' "$(holds "$out" "mirror.yml has not mirrored v$V2 after" && [ -z "$(git -C "$WS/mirror.git" tag --list "v$V2")" ] && echo yes || echo no)" "$out"
 rm -f "$FAKES/mirror-held"
 
 git -C "$WS/entire.git" push -q "$WS/mirror.git" 'refs/tags/*:refs/tags/*' 2>/dev/null
 : >"$EVENTS"
 run_release "$V2" --yes
-report 'run again once the mirror caught up, it only waits for the mirror, and finishes' "$([ "$rc" -eq 0 ] && [ ! -s "$EVENTS" ] && holds "$out" "origin holds v$V2 already" && holds "$out" "The mirror lists v$V2" && holds "$out" "Released sdk-swift $V2" && echo yes || echo no)" "exit $rc: $out $(events)"
+report 'run again once the mirror caught up, it only waits for the mirror, and finishes' "$([ "$rc" -eq 0 ] && [ ! -s "$EVENTS" ] && holds "$out" "origin holds v$V2 already" && holds "$out" "The mirror holds v$V2" && holds "$out" "Released sdk-swift $V2" && echo yes || echo no)" "exit $rc: $out $(events)"
 report 'across the stops and the runs again, no commit and no push of main' "$([ "$(R rev-parse HEAD)" = "$HEAD" ] && [ "$(git -C "$WS/entire.git" rev-parse main)" = "$main" ] && echo yes || echo no)"
 
 echo

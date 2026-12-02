@@ -1722,7 +1722,7 @@ What working on this repository needs. Using the SDK needs none of it: see [Inst
 | --- | --- | --- |
 | Swift | Xcode on macOS, installed by hand; pinned in `mise.toml` on Linux | Everything |
 | xcodebuild, xcrun | come with Xcode, at the version `mise.toml` names | `scripts/check-toolchain.sh`, `scripts/build-platforms.sh` and the size gate, `Tools/SizeGate` |
-| Docker | Docker Desktop, installed by hand | `scripts/test-linux.sh` and `scripts/lint-linux.sh`, the suites and the lints on Linux, in the gate and in CI |
+| Docker | Docker Desktop, installed by hand | `scripts/run-linux-tests.sh` and `scripts/run-linux-lints.sh`, the suites and the lints on Linux, in the gate and in CI |
 | git, mise | git comes with Xcode's command line tools; `sh .agents/setup` installs mise | `scripts/release.sh`, a release: the tag, its push, and the questions it asks Entire, the GitHub mirror and Depot, which `mise.toml` pins |
 
 ## Setup
@@ -1760,6 +1760,7 @@ sh .agents/setup --check   # what is missing, changing nothing
 | `mise run version <version>` | A release written into the files: `ClientIdentification.version`, this README's install lines, and `CHANGELOG.md`'s `[Unreleased]` notes dated under the version. It edits files alone, and run again it changes nothing. Commit it as `version: Release v<version>` and push `main`, and CI runs on it |
 | `mise run release <version>` | Yours to run, once CI passed on that pushed commit: every check, every sibling clean at its pin among them, then `ci:local` unless it passed on the commit already, the tag `v<version>` on it, a push of the tag alone to Entire, and a wait until the GitHub mirror lists the tag, which the Depot workflow `mirror.yml` pushes there from Entire. It makes no commit and pushes no branch, and run again after a stop it resumes |
 | `mise run release <version> --check` | Every check of the release, and what it would do; it runs, tags and pushes nothing |
+| `mise run release <version> --devices` | Start the iOS simulator `ci:local` runs on, the one `mise.toml` names, where it is not running, and nothing else; the release starts it too |
 
 Pre-commit runs `mise run ci:quick`, and CI runs `mise run ci:linux` on every push to Entire. The
 rest of the gate needs Xcode, which no CI runner here offers, so run `mise run ci` yourself before

@@ -9,8 +9,8 @@
 #
 # Without --yes it lists each image it would delete and the room that would free, and deletes
 # nothing. It reads the official Swift container alone, `swift:<version>-noble`, the image
-# `scripts/test-linux.sh` and `scripts/lint-linux.sh` run, and keeps every version a Mountaya
-# checkout beside this one pins, this one's included: each `swift` and `swift_floor` of a
+# `scripts/run-linux-tests.sh` and `scripts/run-linux-lints.sh` run, and keeps every version a
+# Mountaya checkout beside this one pins, this one's included: each `swift` and `swift_floor` of a
 # `../*/mise.toml`, the pinned toolchain and the floor the suites run at. No other image is ever
 # touched. An image a container still holds, running or stopped, is kept and named, as Docker keeps
 # it; a Docker that does not answer within five seconds, as Docker Desktop hangs when its disk
@@ -21,27 +21,11 @@ set -euo pipefail
 
 # shellcheck source=lib/common.sh
 . "$(dirname "$0")/lib/common.sh"
+# shellcheck source=lib/upkeep.sh
+. "$(dirname "$0")/lib/upkeep.sh"
 answer_help "$@"
 require_cmd docker "Docker Desktop, installed by hand"
-
-yes=0
-for argument in "$@"; do
-  case "$argument" in
-    --yes) yes=1 ;;
-    --) ;;
-    *) die "Unknown argument: $argument" "bash scripts/clean-toolchains.sh --help" ;;
-  esac
-done
-
-root="$(cd "$(dirname "$0")/.." && pwd -P)"
-cd "$root"
-freed_kb=0
-found=0
-
-# human <kilobytes>: a size the way df and du print it to a person.
-human() {
-  awk -v k="$1" 'BEGIN { if (k >= 1048576) printf "%.1f GB", k / 1048576; else printf "%.0f MB", k / 1024 }'
-}
+upkeep_options --yes -- "$@"
 
 # docker_answers: whether Docker's daemon answers within five seconds. One that hung, as Docker
 # Desktop does when its disk fills, is passed over rather than waited on.
@@ -60,8 +44,8 @@ docker_answers() {
 }
 
 # The Swift versions every Mountaya checkout beside this one pins, this one's included: a
-# `swift = "<v>"` or a `swift_floor = "<v>"`, each read as written.
-pinned=" $(cat ../*/mise.toml 2>/dev/null \
+# `swift = "<v>"` or a `swift_floor = "<v>"` of a ../*/mise.toml, each read as written.
+pinned=" $(checkout_pins \
   | sed -n 's/^[[:space:]]*swift\(_floor\)\{0,1\}[[:space:]]*=[[:space:]]*"\([0-9][0-9.]*\)".*/\2/p' \
   | tr '\n' ' ')"
 case "$pinned" in
@@ -92,23 +76,17 @@ for image in $(docker images --format '{{.Repository}}:{{.Tag}}' swift 2>/dev/nu
   fi
   bytes="$(docker image inspect --format '{{.Size}}' "$image" 2>/dev/null || echo 0)"
   kb=$((${bytes:-0} / 1024))
-  found=$((found + 1))
+  upkeep_found=$((upkeep_found + 1))
   why="no Mountaya checkout pins Swift ${version}"
-  if [ "$yes" = 0 ]; then
+  if [ "$upkeep_lists" = 1 ]; then
     info "would delete the image ${image} ($(human "$kb")): ${why}"
-    freed_kb=$((freed_kb + kb))
+    upkeep_freed_kb=$((upkeep_freed_kb + kb))
   elif docker image rm "$image" >/dev/null 2>&1; then
     info "deleted the image ${image} ($(human "$kb")): ${why}"
-    freed_kb=$((freed_kb + kb))
+    upkeep_freed_kb=$((upkeep_freed_kb + kb))
   else
     warn "kept the image ${image}: Docker refused to delete it"
   fi
 done
 
-if [ "$found" = 0 ]; then
-  ok "Nothing to delete: every Swift image here is one a pin uses"
-elif [ "$yes" = 1 ]; then
-  ok "$(human "$freed_kb") freed"
-else
-  ok "$(human "$freed_kb") would be freed: nothing was deleted, and \`mise run clean:toolchains -- --yes\` deletes it"
-fi
+upkeep_tally "every Swift image here is one a pin uses" "nothing was deleted, and \`mise run clean:toolchains -- --yes\` deletes it"

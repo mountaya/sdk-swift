@@ -25,6 +25,7 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@v2
         with:
+          version: 2026.12.0
           github_token: ${{ secrets.MISE_GITHUB_TOKEN }}
       - name: Siblings, at the commits siblings.lock pins
         run: sh .agents/siblings checkout
