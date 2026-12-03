@@ -1,5 +1,5 @@
 // Printed by `swift run GenerateClient` from `sdk/model.json`, contract v0.10.0,
-// model digest 4a5cea2609a33c4733e809e1cef3bc6ad90461551fbd4841d58989109c2890c2.
+// model digest ae129dc290be0275335dd1a351710770ffb5d7d931ad1a311dd6679195a2a401.
 // Never edit it: a wrong shape is a defect in `mountaya/schemas`, fixed there and printed
 // again. Every name is the contract's, an enum member's by its words (SPEC.md section 3).
 
@@ -48,8 +48,9 @@ extension DataSchema {
     /// The value comes from whichever of two ranking passes produced the match: a
     /// full-text rank, which is unbounded above though in practice below 1, or, when
     /// the full-text pass matches nothing and the query is at least two characters
-    /// long, a fuzzy similarity between 0.3 and 1. The two scales differ, so a score is
-    /// not comparable across responses, across targets, or against a fixed threshold.
+    /// long, a fuzzy similarity of the name alone, between 0.3 and 1, the match then
+    /// being in the name (`matchedField` is `NAME`). The two scales differ, so a score
+    /// is not comparable across responses, across targets, or against a fixed threshold.
     public var score: Double?
     /// Field that produced the match.
     public var matchedField: DataSchema.MatchedField?
