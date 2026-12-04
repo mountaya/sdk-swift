@@ -1,6 +1,10 @@
 {
-  "plugins": [
-    "mountaya-swift"
+  "conventions": [
+    "swift",
+    "sdk"
+  ],
+  "externalPlugins": [
+    "swift-lsp@claude-plugins-official"
   ],
   "mcp": [],
   "permissions": {

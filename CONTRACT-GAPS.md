@@ -20,7 +20,7 @@ panel control out of any stack opens, whose space and width each SDK takes its o
 a gap in the contract is a gap for every SDK.
 
 The contract these were read against is v0.10.0, registry version 21, its model and elements'
-data digesting to `d6360371707850f03fb8482e01b3f361117a4e4785406d48a35a5c39cc6ce1eb`
+data digesting to `ae129dc290be0275335dd1a351710770ffb5d7d931ad1a311dd6679195a2a401`
 (`sdk/SPEC.md` §11). A row the contract has since closed is removed rather than kept as history.
 
 ## How to read a row
